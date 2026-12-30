@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Who's Due: free septic list check</title><meta name="description" content="Turns an old septic customer list or QuickBooks export into a list of who is due for pumping, with reminder cards. Runs on your own computer.">
+<style>:root{--ink:#17261f;--soft:#51635a;--line:#c9d6cd;--wash:#eef4ef;--truck:#1c5a43;--late:#a83a24;--soon:#e9b11c;--later:#8fb8a2;--none:#d9dfda;--page:#fff}
+*{box-sizing:border-box}[hidden]{display:none!important}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 "Trebuchet MS","Gill Sans","Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1.5px solid var(--truck);background:#fff;color:var(--truck);padding:8px 16px;border-radius:4px;font-weight:700}
+button:hover{background:var(--wash)}button.main{background:var(--truck);color:#fff}button.main:hover{background:#134231}button.quiet{border-color:transparent;padding:8px 10px}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--soon);outline-offset:2px}
+input,select,textarea{border:1.5px solid #8ba195;border-radius:4px;padding:8px 10px;background:#fff;width:100%}
+input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--truck);flex:none}
+.top{display:flex;align-items:center;gap:6px;padding:12px 28px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top b{font-size:21px;margin-right:auto;letter-spacing:-.01em}
+main{max-width:1240px;margin:0 auto;padding:34px 28px 120px}
+h1{font-size:44px;line-height:1.08;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}h2{font-size:24px;line-height:1.2;margin:0 0 10px}
+p{margin:0 0 12px;max-width:62ch}.soft{color:var(--soft)}.small{font-size:15px}
+.start{display:grid;grid-template-columns:1.25fr 1fr;gap:56px;align-items:start}
+.drop{border:2px dashed var(--truck);border-radius:6px;background:var(--wash);padding:34px 28px;margin:22px 0 16px}.drop.over{background:#dcebe1;border-style:solid}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tick{display:flex;gap:10px;align-items:center}details{border-top:1px solid var(--line);padding:12px 0}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;font-weight:700}details ol{margin:10px 0 4px;padding-left:22px}
+.hero{display:grid;grid-template-columns:1fr 430px;gap:48px;align-items:center;margin-bottom:26px}
+.hero svg{width:100%;height:auto;display:block}
+.towns{display:flex;flex-wrap:wrap;gap:4px 22px;margin:4px 0 26px;font-size:16px}.towns button{border:0;padding:3px 0;font-weight:400;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--later)}.towns button[aria-pressed=true]{font-weight:700;text-decoration-color:var(--truck);text-decoration-thickness:3px}
+.tabs{display:flex;gap:2px 20px;flex-wrap:wrap;border-bottom:1.5px solid var(--ink)}.tabs button{border:0;border-bottom:4px solid transparent;border-radius:0;padding:8px 2px;color:var(--soft)}.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--soon)}
+.find{margin-left:auto;width:250px;margin-bottom:6px}
+table{border-collapse:collapse;width:100%}th{text-align:left;font-size:15px;color:var(--soft);font-weight:400;padding:10px 12px 8px 0}td{padding:11px 12px 11px 0;border-top:1px solid var(--line);vertical-align:middle}tr:first-child td{border-top:0}
+tbody tr{cursor:pointer}tbody tr:hover td{background:var(--wash)}td:first-child,th:first-child{width:34px;padding-left:6px}.nm{font-weight:700}.g{width:86px}.late{color:var(--late);font-weight:700}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:#fff;padding:12px 28px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bar button{background:#fff;border-color:#fff}.bar button.quiet{background:none;color:#fff;border-color:transparent}.bar span{margin-right:auto;font-weight:700}
+.note{background:#fdf4d6;border-left:6px solid var(--soon);padding:12px 16px;margin:0 0 22px;max-width:none}.note p{max-width:none;margin:0}
+.map td{cursor:default}.map tbody tr:hover td{background:none}.map td:first-child,.map th:first-child{width:auto;padding-left:0}.map td.eg{color:var(--soft);font-size:15px;max-width:420px;overflow-wrap:anywhere}
+.ticks{columns:2;column-gap:40px;margin:12px 0 26px;max-width:860px}.ticks label{display:flex;gap:10px;align-items:flex-start;padding:5px 0;break-inside:avoid}
+dialog{border:0;border-radius:6px;padding:26px 28px;width:min(720px,calc(100vw - 24px));max-height:calc(100vh - 32px);color:inherit;box-shadow:0 18px 60px #17261f55}dialog::backdrop{background:#17261f80}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:14px 0}.grid label{font-size:15px;color:var(--soft);grid-column:span 3}.grid .w2{grid-column:span 2}.grid .w6{grid-column:span 6}.grid input,.grid textarea,.grid select{color:var(--ink);font-size:17px;margin-top:3px}
+.msg{display:grid;grid-template-columns:230px 1fr auto;gap:18px;padding:14px 0;border-top:1px solid var(--line);align-items:start}.msg.done{opacity:.5}
+#print{display:none}
+@media(max-width:900px){.start,.hero{grid-template-columns:1fr;gap:26px}.hero svg{max-width:430px}h1{font-size:34px}main{padding:24px 16px 150px}.top,.bar{padding:10px 16px}.find{width:100%;margin-left:0}.ticks{columns:1}
+ .list thead{display:none}.list tr{display:grid;grid-template-columns:34px 1fr 86px;padding:10px 0;border-top:1px solid var(--line)}.list td{border:0;padding:1px 8px 1px 0}.list td:nth-child(n+4){grid-column:2/4}.list td.g{grid-row:1;grid-column:3}.list td:first-child{padding-left:2px}.msg{grid-template-columns:1fr}.grid label,.grid .w2{grid-column:span 6}}
+@media print{body{background:#fff}.top,main,.bar,dialog{display:none!important}#print{display:block}
+ .sheet{width:11in;height:8.5in;display:grid;grid-template-columns:5.5in 5.5in;grid-template-rows:4.25in 4.25in;break-after:page;overflow:hidden}.sheet:last-child{break-after:auto}
+ .card{position:relative;display:grid;grid-template-columns:2.35in 2.35in;gap:.25in;padding:.32in .28in;outline:.3pt dashed #9aa;font-size:10.5pt;line-height:1.38;overflow:hidden}.card h3{font-size:15pt;line-height:1.1;margin:0 0 .1in}.card p{margin:0 0 .07in}.card .ph{font-size:14pt;font-weight:700}.card .hand{position:absolute;left:.28in;bottom:.3in;width:2.2in;height:.62in;border-bottom:.5pt solid #9aa}.card .stamp{justify-self:end;width:.8in;height:.9in;border:.5pt solid #9aa;font-size:7.5pt;text-align:center;padding-top:.3in;color:#667}.card .to{position:absolute;left:2.95in;top:2.05in;width:2.3in;font-size:12pt;line-height:1.35}.card .from{position:absolute;left:2.88in;top:.32in;width:1.4in;font-size:8pt;line-height:1.3}
+ .calls{padding:.5in;font-size:10.5pt}.calls td,.calls th{padding:6pt 8pt 6pt 0;border-top:.5pt solid #9aa}.calls table{table-layout:fixed}.calls td:first-child,.calls th:first-child{width:2.9in;padding-left:0}.calls th:nth-child(2){width:1.35in}.calls th:nth-child(3){width:1.15in}.calls td{vertical-align:top}.calls tr{break-inside:avoid}}
+</style><style id="page"></style></head>
+<body><header class="top" id="top"></header><main></main><div class="bar" id="bar" hidden></div><dialog id="dlg"></dialog><div id="print"></div><input type="file" id="file" accept=".csv,.xlsx,.txt,.tsv,.json" hidden aria-label="Choose a list">
+<script>/* Who's Due: reading old customer lists. No network, no storage in this file. */
+const Core = (() => {
+  const FIELDS = {
+    name: ['customer full name','customer name','customer','full name','display name','name','client','client name','homeowner','owner','resident','account','account name','bill to'],
+    first: ['first name','first','fname','given name'],
+    last: ['last name','last','lname','surname','family name'],
+    company: ['company','company name','business','business name'],
+    address: ['service address','tank address','site address','job address','property address','location address','ship address','shipping address','shipping street','street address','street','address','address 1','address1','bill address','billing address','billing street','location','property'],
+    city: ['service city','city','town','shipping city','billing city','city/town'],
+    state: ['state','st','shipping state','billing state','province'],
+    zip: ['zip','zip code','zipcode','postal code','shipping zip','billing zip','postal'],
+    phone: ['phone numbers','phone number','phone','main phone','home phone','telephone','tel','phone 1','ph','contact number'],
+    phone2: ['mobile','cell','cell phone','mobile phone','alt phone','alt. phone','phone 2','other phone','work phone'],
+    email: ['email','e-mail','email address','main email','e mail'],
+    tank: ['tank size','tank','gallons','gal','tank gallons','size','tank capacity','capacity','tank size (gal)'],
+    date: ['last pumped','last pump date','last pump','date pumped','pump date','pumped','pumped on','last service','last service date','service date','last serviced','last visit','last job','date of last pump','previous pump date','invoice date','date','transaction date','completed','completed date'],
+    due: ['next due','due','due date','next service','next pump','next pump date','next reminder date','next reminder','next service date','due again'],
+    every: ['frequency','interval','every','how often','pump frequency','reminder frequency','cycle','years','frequency (years)','service interval'],
+    item: ['product/service','product service','product / service','item','service','service type','job type','type of service','work done','work performed','product'],
+    memo: ['memo/description','description','memo','line description','details'],
+    notes: ['notes','note','comments','comment','remarks','directions']
+  };
+  const clean = s => String(s == null ? '' : s).replace(/[\u00a0\u200b\ufeff]/g, ' ').replace(/[ \t]+/g, ' ').trim();
+  const low = s => clean(s).toLowerCase();
+
+  /* ---------- files ---------- */
+  function parseCSV(text) {
+    text = String(text).replace(/^\ufeff/, '');
+    const head = text.split(/\r?\n/).slice(0, 12).join('\n');
+    const count = d => { let q = false, n = 0; for (const c of head) { if (c === '"') q = !q; else if (c === d && !q) n++; } return n; };
+    const d = [['\t', count('\t')], [',', count(',')], [';', count(';')]].sort((a, b) => b[1] - a[1])[0][0];
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"' && cell.trim() === '') { q = true; cell = ''; }
+      else if (c === d) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.map(r => r.map(clean)).filter(r => r.some(Boolean));
+  }
+
+  async function unzip(buf) {
+    const b = new Uint8Array(buf), v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    let e = b.length - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('not a zip');
+    const n = v.getUint16(e + 10, true); let p = v.getUint32(e + 16, true); const out = {};
+    for (let i = 0; i < n; i++) {
+      const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), at = v.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl));
+      const s = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+      out[name] = { method, data: b.subarray(s, s + size) };
+      p += 46 + nl + xl + cl;
+    }
+    return async name => {
+      const f = out[name]; if (!f) return null;
+      if (f.method === 0) return new TextDecoder().decode(f.data);
+      const st = new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new TextDecoder().decode(await new Response(st).arrayBuffer());
+    };
+  }
+  const unxml = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (m, h) => String.fromCodePoint(+h)).replace(/&amp;/g, '&');
+  const tText = x => (x.match(/<(?:\w+:)?t(?:\s[^>]*)?>[\s\S]*?<\/(?:\w+:)?t>/g) || []).map(t => unxml(t.replace(/<[^>]+>/g, ''))).join('');
+  async function parseXLSX(buf) {
+    const get = await unzip(buf);
+    const ss = await get('xl/sharedStrings.xml'), st = await get('xl/styles.xml') || '', wb = await get('xl/workbook.xml') || '', rel = await get('xl/_rels/workbook.xml.rels') || '';
+    const shared = ss ? (ss.match(/<(?:\w+:)?si>[\s\S]*?<\/(?:\w+:)?si>|<(?:\w+:)?si\/>/g) || []).map(tText) : [];
+    const custom = {}; for (const m of st.matchAll(/<(?:\w+:)?numFmt\s[^>]*>/g)) { const id = /numFmtId="(\d+)"/.exec(m[0]), c = /formatCode="([^"]*)"/.exec(m[0]); if (id && c) custom[id[1]] = c[1]; }
+    const xfs = (/<(?:\w+:)?cellXfs[\s\S]*?<\/(?:\w+:)?cellXfs>/.exec(st) || [''])[0].match(/<(?:\w+:)?xf\s[^>]*>/g) || [];
+    const isDate = xfs.map(x => { const id = +(/numFmtId="(\d+)"/.exec(x) || [0, 0])[1]; if ((id >= 14 && id <= 22) || (id >= 45 && id <= 47)) return true; const c = (custom[id] || '').replace(/&quot;[^&]*&quot;|"[^"]*"|\[[^\]]*\]|\\./g, ''); return /[dy]/i.test(c) || /mmm/i.test(c); });
+    const d1904 = /date1904="(1|true)"/.test(wb);
+    const paths = [];
+    for (const m of wb.matchAll(/<(?:\w+:)?sheet\s[^>]*>/g)) { const r = /r:id="([^"]+)"/.exec(m[0]); const t = r && new RegExp('<Relationship\\s[^>]*Id="' + r[1] + '"[^>]*>').exec(rel); const g = t && /Target="([^"]+)"/.exec(t[0]); if (g) paths.push(g[1].startsWith('/') ? g[1].slice(1) : 'xl/' + g[1]); }
+    if (!paths.length) paths.push('xl/worksheets/sheet1.xml');
+    let best = [];
+    for (const p of paths) {
+      const x = await get(p); if (!x) continue; const rows = [];
+      for (const r of x.match(/<(?:\w+:)?row[\s>][\s\S]*?<\/(?:\w+:)?row>/g) || []) {
+        const out = []; let k = 0;
+        for (const c of r.matchAll(/<(?:\w+:)?c(\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
+          const a = c[1] || '', ref = /\sr="([A-Z]+)\d+"/.exec(a); if (ref) k = [...ref[1]].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1;
+          const t = (/\st="(\w+)"/.exec(a) || [])[1], sId = +(/\ss="(\d+)"/.exec(a) || [0, 0])[1], body = c[2] || '', vm = /<(?:\w+:)?v(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?v>/.exec(body);
+          let val = '';
+          if (t === 's') val = shared[+(vm || [0, 0])[1]] || ''; else if (t === 'inlineStr') val = tText(body); else if (vm) { val = unxml(vm[1]); if (t !== 'str' && t !== 'b' && t !== 'e' && isDate[sId] && +val > 0) val = serial(+val + (d1904 ? 1462 : 0)); else if (t === 'd') val = val.slice(0, 10); else if (t === 'e') val = ''; }
+          out[k++] = clean(val);
+        }
+        for (let i = 0; i < out.length; i++) if (out[i] == null) out[i] = '';
+        rows.push(out);
+      }
+      const f = rows.filter(r => r.some(Boolean)); if (f.length > best.length) best = f;
+    }
+    return best;
+  }
+
+  /* ---------- dates ---------- */
+  const pad = n => String(n).padStart(2, '0');
+  const iso = (y, m, d) => { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? y + '-' + pad(m) + '-' + pad(d) : null; };
+  const serial = n => new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 864e5).toISOString().slice(0, 10);
+  const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 }, SEA = { spring: 4, summer: 7, fall: 10, autumn: 10, winter: 1 };
+  function parseDate(s, today) {
+    s = clean(s); if (!s || /^(n\/?a|none|unknown|never|\?+|-+|tbd|x)$/i.test(s)) return null;
+    const now = +today.slice(0, 4), yr = y => y.length === 4 ? +y : (+y <= (now % 100) + 1 ? 2000 : 1900) + +y, ok = (d, approx) => d ? { d, approx: !!approx } : { bad: s };
+    let m;
+    if (/^\d{5}(\.\d+)?$/.test(s) && +s > 20000 && +s < 60000) return ok(serial(+s));
+    if ((m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[T ].*)?$/.exec(s))) return ok(iso(+m[1], +m[2], +m[3]));
+    if ((m = /^(?:\w{3,9},? )?(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})(?:[ ,]+\d.*)?$/.exec(s))) { const y = yr(m[3]); return ok(+m[1] > 12 ? iso(y, +m[2], +m[1]) : iso(y, +m[1], +m[2])); }
+    if ((m = /^(\d{1,2})[-\/.](\d{4})$/.exec(s))) return ok(iso(+m[2], +m[1], 15), 1);
+    if ((m = /^(?:\w+day,? )?([a-z]{3,9})\.? ?(\d{1,2})(?:st|nd|rd|th)?[, ]+(\d{4}|'?\d{2})$/i.exec(s)) && MON[m[1].slice(0, 3).toLowerCase()]) return ok(iso(yr(m[3].replace("'", '')), MON[m[1].slice(0, 3).toLowerCase()], +m[2]));
+    if ((m = /^(\d{1,2})(?:st|nd|rd|th)?[- ]([a-z]{3,9})\.?[-, ]+(\d{4}|\d{2})$/i.exec(s)) && MON[m[2].slice(0, 3).toLowerCase()]) return ok(iso(yr(m[3]), MON[m[2].slice(0, 3).toLowerCase()], +m[1]));
+    if ((m = /^([a-z]{3,9})\.?[- ,']*(\d{4}|\d{2})$/i.exec(s))) { const w = m[1].toLowerCase(), k = SEA[w] || MON[w.slice(0, 3)]; if (k) return ok(iso(yr(m[2]), k, 15), 1); }
+    if ((m = /^(?:~|about |approx\.? ?|circa )?((?:19|20)\d{2})$/i.exec(s))) return ok(iso(+m[1], 7, 1), 1);
+    return { bad: s };
+  }
+  function addYears(d, years) { const m = Math.round(years * 12), y = +d.slice(0, 4), mo = +d.slice(5, 7) - 1 + m, Y = y + Math.floor(mo / 12), M = ((mo % 12) + 12) % 12, last = new Date(Date.UTC(Y, M + 1, 0)).getUTCDate(); return Y + '-' + pad(M + 1) + '-' + pad(Math.min(+d.slice(8), last)); }
+  const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  function parseEvery(s) {
+    s = low(s); if (!s) return null; if (/annual|yearly|every year/.test(s) && !/semi|bi/.test(s)) return 1; if (/semi-?annual|twice a year|2x/.test(s)) return .5;
+    const m = /(\d+(?:\.\d+)?)/.exec(s); if (!m) return null; let n = +m[1]; if (/mo/.test(s) || n >= 12) n /= 12; else if (/day/.test(s)) n /= 365; return n > 0 && n <= 20 ? Math.round(n * 100) / 100 : null;
+  }
+
+  /* ---------- tidying ---------- */
+  const KEEP = new Set(['LLC', 'NE', 'NW', 'SE', 'SW', 'PO', 'II', 'III', 'IV', 'HOA', 'USA', 'RV', 'SR', 'US', 'WA', 'OR', 'MT', 'ID', 'CO', 'NC', 'SC', 'NH', 'VT', 'ME', 'NY', 'PA', 'WI', 'MN', 'MI', 'OH', 'IN', 'TN', 'KY', 'GA', 'FL', 'AL', 'TX']), SMALL = new Set(['and', 'of', 'the']);
+  function title(s) {
+    s = clean(s); if (!s || (s !== s.toUpperCase() && s !== s.toLowerCase())) return s;
+    return s.split(' ').map((w, i) => { const u = w.toUpperCase().replace(/[.,]/g, ''); if (KEEP.has(u) && (w.length < 5)) return w.toUpperCase(); if (i && SMALL.has(w.toLowerCase())) return w.toLowerCase(); if (/^\d+(st|nd|rd|th)$/i.test(w)) return w.toLowerCase(); return w.toLowerCase().replace(/(^|[-'\/(&])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/'S\b/g, "'s").replace(/^Mc([a-z])/, (m, a) => 'Mc' + a.toUpperCase()); }).join(' ');
+  }
+  function name(s) {
+    s = clean(s).replace(/\s*\(deleted\)$/i, ''); const m = /^([^,]+),\s*([^,]+)$/.exec(s);
+    if (m && !/^(llc|inc|jr|sr|ii|iii|co|corp|ltd|the|pllc|dds|md)\b/i.test(m[2]) && !/\d/.test(s) && m[1].split(' ').length <= 2) s = m[2] + ' ' + m[1];
+    return title(s);
+  }
+  function phones(s) {
+    const out = []; for (const m of clean(s).matchAll(/(?:\+?1[-. ]?)?\(?(\d{3})\)?[-. \/]*(\d{3})[-. ]*(\d{4})(?!\d)(?:\s*(?:x|ext\.?)\s*(\d+))?/gi)) { const p = '(' + m[1] + ') ' + m[2] + '-' + m[3] + (m[4] ? ' x' + m[4] : ''); if (!out.includes(p)) out.push(p); } return out;
+  }
+  const email = s => { const m = /[^\s<>,;:"']+@[^\s<>,;:"']+\.[a-z]{2,}/i.exec(clean(s)); return m ? m[0].toLowerCase() : ''; };
+  const tank = s => { const m = /(\d[\d,]*)/.exec(clean(s)); const n = m ? +m[1].replace(/,/g, '') : 0; return n >= 100 && n <= 50000 ? n : null; };
+  const AB = { street: 'st', road: 'rd', avenue: 'ave', av: 'ave', drive: 'dr', lane: 'ln', court: 'ct', place: 'pl', highway: 'hwy', boulevard: 'blvd', circle: 'cir', terrace: 'ter', parkway: 'pkwy', trail: 'trl', north: 'n', south: 's', east: 'e', west: 'w', northeast: 'ne', northwest: 'nw', southeast: 'se', southwest: 'sw', apartment: 'unit', apt: 'unit', suite: 'unit', ste: 'unit', mount: 'mt', saint: 'st' };
+  const addrKey = s => low(s).replace(/[.,#]/g, ' ').replace(/\bstate (route|road|hwy|highway)\b/g, 'sr').split(/\s+/).filter(Boolean).map(w => AB[w] || w).join(' ');
+  const nameKey = s => low(s).replace(/&/g, ' ').replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(w => w && !['and', 'mr', 'mrs', 'ms', 'dr', 'the', 'llc', 'inc'].includes(w)).sort().join(' ');
+  const isPO = s => /^\s*p\.?\s*o\.?\s*box\b/i.test(s);
+  function splitAddress(s) {
+    s = clean(String(s).replace(/\s*[\r\n]+\s*/g, ', ')); const o = { address: s, city: '', state: '', zip: '' };
+    let m = /^(.*?),\s*([A-Za-z .'-]+?),?\s+([A-Z]{2})\.?,?\s+(\d{5})(?:-\d{4})?(?:,?\s*(?:US|USA|United States))?$/i.exec(s) || /^(.*?),\s*([A-Za-z .'-]+?),\s*([A-Z]{2})\.?(?:,?\s*(?:US|USA))?$/i.exec(s);
+    if (m) { o.address = m[1].trim(); o.city = m[2].trim(); o.state = m[3].toUpperCase(); o.zip = m[4] || ''; }
+    return o;
+  }
+
+  /* ---------- columns ---------- */
+  const LOOK = {}; for (const f in FIELDS) FIELDS[f].forEach((w, i) => { if (!(w in LOOK)) LOOK[w] = [f, i]; });
+  const hkey = s => low(s).replace(/[_:*?]+/g, ' ').replace(/\s+/g, ' ').trim();
+  function findHeader(rows) {
+    let best = -1, score = 0; rows.slice(0, 20).forEach((r, i) => { const n = new Set(r.map(hkey).filter(h => LOOK[h]).map(h => LOOK[h][0])).size; if (n > score) { score = n; best = i; } }); return score >= 2 ? best : (score === 1 && rows[best].filter(Boolean).length <= 2 ? best : -1);
+  }
+  function guess(rows, today) {
+    const h = findHeader(rows), header = h >= 0 ? rows[h] : [], body = rows.slice(h + 1), w = Math.max(...rows.map(r => r.length)), map = {}, rank = {};
+    for (let c = 0; c < w; c++) { const l = LOOK[hkey(header[c])]; if (!l) continue; const filled = body.some(r => r[c]); if (!filled) continue; if (!(l[0] in map) || l[1] < rank[l[0]]) { map[l[0]] = c; rank[l[0]] = l[1]; } }
+    const sample = c => body.map(r => r[c]).filter(Boolean).slice(0, 60), share = (c, f) => { const s = sample(c); return s.length ? s.filter(f).length / s.length : 0; }, used = () => new Set(Object.values(map));
+    for (let c = 0; c < w; c++) {
+      if (used().has(c)) continue;
+      if (!('email' in map) && share(c, x => !!email(x)) > .5) map.email = c;
+      else if (!('phone' in map) && share(c, x => phones(x).length > 0) > .6) map.phone = c;
+      else if (!('date' in map) && h < 0 && share(c, x => { const d = parseDate(x, today); return d && d.d; }) > .6) map.date = c;
+      else if (!('address' in map) && share(c, x => /^\d+\s+\S+/.test(x) && /[a-z]{3}/i.test(x)) > .6) map.address = c;
+      else if (!('name' in map) && !('last' in map) && h < 0 && share(c, x => /^[a-z ,.'&-]+$/i.test(x) && x.includes(' ')) > .6) map.name = c;
+    }
+    let grouped = -1;
+    if ('date' in map && !('name' in map) && !('last' in map) || body.some(r => /^total for /i.test(r[0] || ''))) {
+      const heads = body.filter(r => r[0] && r.slice(1).every(x => !x) && !/^total/i.test(r[0])).length, tot = body.filter(r => /^total (for )?/i.test(r[0] || '')).length;
+      if (heads && (tot || heads > 2)) { grouped = 0; delete map.name; }
+    }
+    return { header, body, map, grouped, width: w, headerRow: h };
+  }
+  const PUMP = /pump|septic (clean|serv)|clean(ed|ing)?( the)? (septic )?tank|tank clean/i, NOT = /inspect|repair|riser|porta|rental|install|locat|filter only|perc|design|permit|sump|pump (replace|repair|install)|replace(ment)? pump/i;
+  function items(g) {
+    const n = {}; for (const r of g.body) { const s = itemOf(r, g.map); if (s) n[s] = (n[s] || 0) + 1; }
+    return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([t, c]) => ({ text: t, count: c, on: PUMP.test(t) && !NOT.test(t) }));
+  }
+  const itemOf = (r, m) => clean('item' in m ? r[m.item] || (('memo' in m && r[m.memo]) || '') : 'memo' in m ? r[m.memo] : '');
+
+  /* ---------- merge ---------- */
+  function merge(book, g, opt) {
+    const { map, body, grouped } = g, today = opt.today, on = opt.items ? new Set(opt.items) : null, rep = { rows: 0, added: 0, joined: 0, visits: 0, skipped: 0, badDates: 0, noAddress: 0, future: 0, unmatched: [], otherWork: 0 };
+    const v = (r, f) => f in map ? clean(r[map[f]]) : ''; let group = '';
+    const byAddr = new Map(), byName = new Map(), put = (M, k, t) => { if (!k) return; const a = M.get(k) || []; if (!a.includes(t)) a.push(t); M.set(k, a); };
+    const index = t => { put(byAddr, t.address && !isPO(t.address) ? addrKey(t.address) : '', t); put(byName, nameKey(t.name), t); (t.names || []).forEach(n => put(byName, nameKey(n), t)); };
+    book.tanks.forEach(index);
+    const inFile = new Map(); if (!('date' in map) || 'address' in map) for (const r of body) { const n = nameKey(getName(r)), a = v(r, 'address'); if (n && a) { const s = inFile.get(n) || new Set(); s.add(addrKey(splitAddress(a).address)); inFile.set(n, s); } }
+    function getName(r) { if (grouped >= 0) return name(group); const n = v(r, 'name'), fl = clean(v(r, 'first') + ' ' + v(r, 'last')), co = v(r, 'company'); return name(n || fl || co); }
+    for (const r of body) {
+      if (/^(sub)?total\b/i.test(r[0] || '') || /^(grand )?total$/i.test(r.find(Boolean) || '')) continue;
+      if (grouped >= 0 && r[0] && r.slice(1).every(x => !x)) { group = r[0]; continue; }
+      const nm = getName(r), sp = splitAddress(v(r, 'address')); let addr = title(sp.address), city = title(v(r, 'city') || sp.city), state = (v(r, 'state') || sp.state).toUpperCase().slice(0, 14), zip = (/\d{5}/.exec(v(r, 'zip').padStart(v(r, 'zip') && /^\d{4}$/.test(v(r, 'zip')) ? 5 : 0, '0')) || [sp.zip])[0];
+      if (!nm && !addr) { rep.skipped++; continue; }
+      rep.rows++;
+      const ph = [...phones(v(r, 'phone')), ...phones(v(r, 'phone2'))], em = email(v(r, 'email')), it = itemOf(r, map), counts = !on || !it || on.has(it);
+      if (on && it && !on.has(it)) rep.otherWork++;
+      let t = null, flags = [];
+      if (addr && !isPO(addr)) {
+        t = (byAddr.get(addrKey(addr)) || []).find(x => (x.zip && zip) ? x.zip === zip : (x.city && city) ? low(x.city) === low(city) : true) || null;
+        if (!t && nm) { const s = byName.get(nameKey(nm)) || []; const bare = s.filter(x => !x.address || isPO(x.address)); if (s.length === 1 && bare.length === 1 && (inFile.get(nameKey(nm)) || new Set()).size <= 1) t = bare[0]; }
+      } else {
+        const s = byName.get(nameKey(nm)) || [];
+        if (s.length === 1) t = s[0]; else if (s.length > 1) { if ('date' in map && counts) rep.unmatched.push({ name: nm, date: v(r, 'date'), why: 'has ' + s.length + ' addresses' }); continue; }
+      }
+      const pd = 'date' in map && counts ? parseDate(v(r, 'date'), today) : null, du = parseDate(v(r, 'due'), today);
+      if (!t) {
+        if (on && it && !counts && !addr) continue;
+        t = { id: 't' + (book.next = (book.next || 1) + 1), name: nm, names: [], address: '', city: '', state: '', zip: '', phone: '', phone2: '', email: '', tank: null, every: null, visits: [], approx: {}, due: null, notes: '', reminded: [], flags: [], gone: false };
+        book.tanks.push(t); rep.added++;
+      } else rep.joined++;
+      if (nm && t.name && nameKey(nm) !== nameKey(t.name)) { const a = nameKey(nm).split(' '), b = nameKey(t.name).split(' '); const newer = pd && pd.d && t.visits.every(x => x <= pd.d); if (!t.names.some(x => nameKey(x) === nameKey(nm))) { if (!a.some(w => w.length > 2 && b.includes(w))) flags.push('Two names at this address'); if (newer) { t.names.push(t.name); t.name = nm; if (ph.length) t.phone = ''; if (em) t.email = ''; } else t.names.push(nm); } }
+      if (!t.name) t.name = nm;
+      if (addr && (!t.address || isPO(t.address))) t.address = addr; if (city && !t.city) t.city = city; if (state && !t.state) t.state = state; if (zip && !t.zip) t.zip = zip;
+      for (const p of ph) if (p !== t.phone && p !== t.phone2) { if (!t.phone) t.phone = p; else if (!t.phone2) t.phone2 = p; }
+      if (em && !t.email) t.email = em; const tk = tank(v(r, 'tank')); if (tk) t.tank = tk; const ev = parseEvery(v(r, 'every')); if (ev) t.every = ev;
+      const nt = v(r, 'notes'); if (nt && !t.notes.includes(nt)) t.notes = t.notes ? t.notes + '\n' + nt : nt;
+      if (pd && pd.d) { if (pd.d > today) { rep.future++; flags.push('Pumping date is in the future: ' + v(r, 'date')); } else if (!t.visits.includes(pd.d)) { t.visits.push(pd.d); t.visits.sort(); if (pd.approx) t.approx[pd.d] = 1; rep.visits++; } }
+      else if (pd && pd.bad) { rep.badDates++; flags.push('Date not readable: ' + pd.bad); }
+      if (du && du.d) t.due = du.d;
+      flags.forEach(f => { if (!t.flags.includes(f)) t.flags.push(f); }); index(t);
+    }
+    for (const t of book.tanks) { const f = 'No tank address', bare = !t.address || isPO(t.address); if (bare) rep.noAddress++; t.flags = t.flags.filter(x => x !== f); if (bare) t.flags.push(f); }
+    return rep;
+  }
+
+  /* ---------- who's due ---------- */
+  function status(t, set, today) {
+    const last = t.visits.length ? t.visits[t.visits.length - 1] : null, every = t.every || set.every || 3, due = last ? addYears(last, every) : t.due;
+    if (!due) return { k: 'none', last, due: null, every, fill: 0, days: null };
+    const n = days(today, due), span = last ? Math.max(1, days(last, due)) : every * 365;
+    return { k: t.gone ? 'gone' : n < 0 ? 'late' : n <= (set.soon || 60) ? 'soon' : 'later', last, due, every, days: n, fill: Math.max(0, Math.min(1, 1 - n / span)) };
+  }
+  const many = m => m + (m === 1 ? ' month' : ' months'); const span = n => { n = Math.abs(n); const m = Math.round(n / 30.44); if (n < 45) return n + (n === 1 ? ' day' : ' days'); if (m < 24) return many(m); const y = Math.floor(m / 12), r = m % 12; return y + ' years' + (r ? ', ' + many(r) : ''); };
+  const nice = d => d ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+d.slice(5, 7) - 1] + ' ' + +d.slice(8) + ', ' + d.slice(0, 4) : '';
+  const monthYear = d => d ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '';
+  function fill(text, t, set, st) {
+    const first = /&| and |llc|inc\b|hoa|church|school|farm/i.test(t.name) ? t.name : t.name.split(' ')[0];
+    const x = { first: first || 'there', name: t.name, address: t.address, last: st.last ? monthYear(st.last) : 'a while ago', tank: t.tank ? t.tank.toLocaleString('en-US') + ' gallon' : 'septic', company: set.company || 'your septic company', phone: set.phone || '' };
+    return text.replace(/\{(\w+)\}/g, (m, k) => k in x ? x[k] : m).replace(/ +([.,])/g, '$1');
+  }
+  function toCSV(book, set, today) {
+    const q = s => { s = String(s == null ? '' : s); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const H = ['Name', 'Tank address', 'City', 'State', 'Zip', 'Phone', 'Phone 2', 'Email', 'Tank size', 'Last pumped', 'Every (years)', 'Next due', 'Status', 'Times pumped', 'Last reminded', 'Check', 'Notes'], S = { late: 'Past due', soon: 'Due soon', later: 'Later', none: 'No date', gone: 'Not a customer now' };
+    return '\ufeff' + [H, ...book.tanks.map(t => { const s = status(t, set, today); return [t.name, t.address, t.city, t.state, t.zip, t.phone, t.phone2, t.email, t.tank, s.last, s.every, s.due, S[s.k], t.visits.length, t.reminded[t.reminded.length - 1], t.flags.join('; '), t.notes]; })].map(r => r.map(q).join(',')).join('\r\n');
+  }
+  return { FIELDS, parseCSV, parseXLSX, parseDate, parseEvery, addYears, days, guess, items, merge, status, span, nice, monthYear, fill, toCSV, title, name, phones, email, tank, addrKey, nameKey, splitAddress, isPO, clean };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+</script><script>(() => {
+  const FULL = false, PRICE = '$149', BUY = /*BUY*/'https://dohertyverse5.gumroad.com/l/whos-due', SHOW = FULL ? Infinity : 10, KEY = 'whosdue.v1';
+  const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), n = x => x.toLocaleString('en-US'), many = (x, one, more) => n(x) + ' ' + (x === 1 ? one : more || one + 's');
+  const now = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }, T = now();
+  const MSG = { card: 'Hi {first}, your {tank} tank at {address} was last pumped in {last}. It is due again. Call and we will get you on the schedule.', text: 'Hi {first}, this is {company}. Your {tank} tank at {address} was last pumped in {last}, so it is due again. Want me to put you on the schedule? {phone}', email: 'Hi {first},\n\nOur records show the {tank} tank at {address} was last pumped in {last}, so it is due again.\n\nReply to this email or call {phone} and we will get you on the schedule.\n\n{company}' };
+  const fresh = () => ({ v: 1, next: 1, tanks: [], unmatched: [], demo: false, set: { company: '', phone: '', street: '', state: '', every: 3, soon: 60, ...MSG } });
+  let book = fresh(), view = 'start', pend = null, tab = 'late', town = '', q = '', sel = new Set(), told = '', last = null;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(book)); } catch (e) { told = 'This browser would not keep the list. Use "Save a copy" before you close the page.'; } };
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v === 1 && Array.isArray(s.tanks) && s.tanks.length) { book = { ...fresh(), ...s, set: { ...fresh().set, ...s.set } }; view = 'list'; } } catch (e) {}
+  const st = t => Core.status(t, book.set, T), when = (t, d) => !d ? '' : t.approx[d] ? 'about ' + Core.monthYear(d) : Core.nice(d);
+
+  /* ---------- drawings ---------- */
+  const COL = { late: 'var(--late)', soon: 'var(--soon)', later: 'var(--later)', none: 'var(--none)', gone: 'var(--none)' };
+  function gauge(s) {
+    const id = 'c' + Math.random().toString(36).slice(2, 8), h = 24 * s.fill;
+    return `<svg width="70" height="36" viewBox="0 0 70 36" aria-hidden="true"><clipPath id="${id}"><rect x="2" y="9" width="66" height="25" rx="4"/></clipPath><rect x="14" y="3" width="11" height="6" fill="var(--soft)"/><rect x="45" y="3" width="11" height="6" fill="var(--soft)"/><g clip-path="url(#${id})"><rect x="2" y="9" width="66" height="25" fill="#fff"/><rect x="2" y="${34 - h}" width="66" height="${h + 1}" fill="${COL[s.k]}"/></g><rect x="2" y="9" width="66" height="25" rx="4" fill="none" stroke="var(--soft)" stroke-width="2"/></svg>`;
+  }
+  function bigTank(c) {
+    const parts = [['none', c.none, 'no date'], ['later', c.later, 'later'], ['soon', c.soon, 'due soon'], ['late', c.late, 'past due']].filter(p => p[1]), all = parts.reduce((a, p) => a + p[1], 0) || 1, H = 176, min = 24, small = parts.filter(p => H * p[1] / all < min), rest = all - small.reduce((a, p) => a + p[1], 0), room = H - min * small.length, hs = parts.map(p => small.includes(p) ? min : room * p[1] / rest);
+    let y = 34, out = ''; parts.forEach((p, i) => { out += `<rect x="14" y="${y}" width="250" height="${hs[i] - 2}" fill="${COL[p[0]]}"/><text x="282" y="${y + hs[i] / 2 + 6}" font-size="18" fill="var(--ink)"><tspan font-weight="700">${n(p[1])}</tspan> ${p[2]}</text>`; y += hs[i]; });
+    return `<svg viewBox="0 0 430 226" role="img" aria-label="${parts.map(p => p[1] + ' ' + p[2]).join(', ')}"><clipPath id="bt"><rect x="14" y="34" width="250" height="176" rx="12"/></clipPath><rect x="0" y="16" width="278" height="3" fill="var(--later)"/><rect x="52" y="10" width="44" height="24" fill="var(--soft)"/><rect x="182" y="10" width="44" height="24" fill="var(--soft)"/><g clip-path="url(#bt)">${out.replace(/<text[\s\S]*?<\/text>/g, '')}</g><rect x="14" y="34" width="250" height="176" rx="12" fill="none" stroke="var(--soft)" stroke-width="5"/>${(out.match(/<text[\s\S]*?<\/text>/g) || []).join('')}</svg>`;
+  }
+
+  /* ---------- screens ---------- */
+  const draw = () => { $('#top').innerHTML = top(); $('main').innerHTML = ({ start, match, list, write, settings })[view](); bar(); };
+  const go = v => { view = v; draw(); scrollTo(0, 0); };
+  const top = () => `<b>${esc(book.set.company || "Who's Due")}</b>` + (book.tanks.length ? `<button class="quiet" data-a="home">The list</button><button class="quiet" data-a="add">Add a list</button><button class="quiet" data-a="settings">Settings</button>${FULL ? '<button class="quiet" data-a="csv">Spreadsheet</button>' : ''}<button data-a="backup">Save a copy</button>` : '');
+  function start() {
+    return `<div class="start"><section><h1>See who needs pumping again.</h1><p>Drop in your old customer list or a QuickBooks export. Who's Due sorts it by tank and shows everyone who is past due.</p>
+    <div class="drop" id="drop"><h2>Drop your list here</h2><p class="soft">Excel (.xlsx), CSV, or a saved copy from Who's Due. It is read on this computer and sent nowhere.</p><div class="row"><button class="main" data-a="pick">Choose a file</button><button data-a="paste">Paste from a spreadsheet</button></div></div>
+    <div id="pastebox" hidden><label>Copy the cells in your spreadsheet, with the column names, and paste them here.<textarea id="pasted" rows="7"></textarea></label><p></p><button class="main" data-a="usepaste">Read it</button></div>
+    ${told ? `<div class="note" role="alert"><p>${esc(told)}</p></div>` : ''}${book.tanks.length && !book.demo ? '' : '<p><button class="quiet" data-a="demo" style="padding-left:0">No list handy? Try a made-up company</button></p>'}</section>
+    <section><details open><summary>What the list needs</summary><p class="small" style="margin-top:8px">A name or an address, and the date you last pumped. Phone, email, tank size and notes come along if you have them. Mixed-up date styles, capital letters and doubles are fine.</p></details>
+    <details><summary>Getting it out of QuickBooks</summary><ol class="small"><li>Open Reports and find <strong>Sales by Customer Detail</strong>.</li><li>Set the dates to cover every year you have.</li><li>Export it to Excel and drop the file here.</li><li>Do the same with <strong>Customer Contact List</strong>. Drop it in second, and the addresses and phone numbers join up with the jobs.</li></ol></details>
+    <details><summary>Paper records</summary><p class="small" style="margin-top:8px">Type three columns into any spreadsheet: name, address, date pumped. Start with the oldest cards, because those people are the most overdue.</p></details>
+    <details><summary>Where the list is kept</summary><p class="small" style="margin-top:8px">In this browser, on this computer. The page is blocked from connecting to anything. Press "Save a copy" now and then, and keep the file somewhere safe.</p></details></section></div>`;
+  }
+  const LABEL = { '': 'Skip this column', name: 'Customer name', first: 'First name', last: 'Last name', company: 'Company', address: 'Tank address', city: 'Town', state: 'State', zip: 'Zip', phone: 'Phone', phone2: 'Second phone', email: 'Email', tank: 'Tank size', date: 'Date pumped', due: 'Next due date', every: 'How often (years)', item: 'Kind of work', memo: 'Work description', notes: 'Notes' };
+  function match() {
+    const g = pend.g, inv = {}; for (const f in g.map) inv[g.map[f]] = f; const its = pend.items; let rows = '';
+    for (let c = 0; c < g.width; c++) { const eg = [...new Set(g.body.map(r => r[c]).filter(Boolean))].slice(0, 3); if (!eg.length || (g.grouped === c)) continue; rows += `<tr><td><strong>${esc(g.header[c] || 'Column ' + (c + 1))}</strong></td><td class="eg">${eg.map(esc).join('<br>')}</td><td><select data-col="${c}" aria-label="What ${esc(g.header[c] || 'column ' + (c + 1))} is">${Object.entries(LABEL).map(([k, l]) => `<option value="${k}"${(inv[c] || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td></tr>`; }
+    const ok = ['name', 'last', 'address', 'company'].some(f => f in g.map) || g.grouped >= 0, dated = 'date' in g.map || 'due' in g.map;
+    return `<h1>Does this look right?</h1><p>${esc(pend.file)} has ${many(g.body.length, 'row')}. Change anything that is matched wrong, then build the list.</p>${told ? `<div class="note" role="alert"><p>${esc(told)}</p></div>` : ''}
+    ${g.grouped >= 0 ? '<p class="soft">Customer names are the headings between the jobs, the way QuickBooks prints them.</p>' : ''}${!ok ? '<div class="note"><p>Pick the column with the customer name or the tank address.</p></div>' : !dated ? '<div class="note"><p>There is no pumping date in this file. The customers will be added, and dates can come from a second file.</p></div>' : ''}
+    <table class="map"><thead><tr><th>In your file</th><th>Looks like</th><th style="width:240px">Use it as</th></tr></thead><tbody>${rows}</tbody></table>
+    ${its.length ? `<h2 style="margin-top:34px">Which of these mean you pumped the tank?</h2><p class="soft">Only the ticked jobs count as a pumping. The rest are left out, so a riser repair does not reset the clock.</p><div class="ticks">${its.slice(0, 60).map((i, k) => `<label><input type="checkbox" data-item="${k}"${i.on ? ' checked' : ''}><span>${esc(i.text)} <span class="soft">${n(i.count)}</span></span></label>`).join('')}</div>` : '<p></p>'}
+    <div class="row" style="margin-top:22px"><button class="main" data-a="build"${ok ? '' : ' disabled'}>Build the list</button><button class="quiet" data-a="cancel">Cancel</button></div>`;
+  }
+  const TABS = [['late', 'Past due'], ['soon', 'Due soon'], ['later', 'Later'], ['none', 'No date'], ['check', 'Worth a look'], ['all', 'Everyone']];
+  const inTab = (t, s, k) => k === 'all' ? true : k === 'check' ? t.flags.length > 0 && s.k !== 'gone' : s.k === k;
+  function rowsNow() { const w = q.toLowerCase(); return book.tanks.map(t => [t, st(t)]).filter(([t, s]) => inTab(t, s, tab) && (!town || (t.city || 'No town') === town) && (!w || [t.name, ...t.names, t.address, t.city, t.phone, t.email, t.notes].join(' ').toLowerCase().includes(w))).sort((a, b) => (a[1].due || '9') < (b[1].due || '9') ? -1 : 1); }
+  function list() {
+    const S = book.tanks.map(t => [t, st(t)]), c = { late: 0, soon: 0, later: 0, none: 0, gone: 0 }; S.forEach(([t, s]) => c[s.k]++); const worst = S.filter(x => x[1].k === 'late').sort((a, b) => a[1].days - b[1].days)[0], tw = {}; S.filter(([t, s]) => tab === 'all' || inTab(t, s, tab)).forEach(([t]) => { const k = t.city || 'No town'; tw[k] = (tw[k] || 0) + 1; }); if (town && !tw[town]) town = '';
+    const R = rowsNow(), shown = R.slice(0, FULL ? 400 : SHOW), count = k => S.filter(([t, s]) => inTab(t, s, k)).length, ids = shown.map(r => r[0].id), all = ids.length && ids.every(i => sel.has(i));
+    return `<div class="hero"><section><h1>${c.late ? many(c.late, 'tank is', 'tanks are') + ' past due.' : 'Nobody is past due.'}</h1><p>${many(book.tanks.length, 'tank')} on the list, counting ${book.set.every} years between pumpings unless the customer has their own number. ${c.soon ? n(c.soon) + ' more come due in the next ' + book.set.soon + ' days.' : ''} ${worst ? 'The longest wait is ' + Core.span(worst[1].days) + ' past due.' : ''}</p></section>${bigTank(c)}</div>
+    ${told ? `<div class="note" role="status"><p>${told}</p></div>` : ''}
+    ${book.unmatched.length ? `<div class="note"><p>${many(book.unmatched.length, 'pumping')} left out, because the customer has more than one address: ${book.unmatched.slice(0, 4).map(u => esc(u.name) + ' (' + esc(u.date) + ')').join(', ')}${book.unmatched.length > 4 ? ' and more' : ''}. Open the right tank and add the date. <button class="quiet small" data-a="clearun">Hide this</button></p></div>` : ''}
+    <div class="tabs" role="tablist">${TABS.map(([k, l]) => count(k) || k === 'late' || k === 'all' ? `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${l} ${n(count(k))}</button>` : '').join('')}<input class="find" id="find" type="search" placeholder="Find a name, road or phone" aria-label="Find" value="${esc(q)}"></div>
+    <div class="towns" style="margin-top:14px">${Object.entries(tw).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `<button data-town="${esc(k)}" aria-pressed="${town === k}">${esc(k)} ${n(v)}</button>`).join('')}</div>
+    ${shown.length ? `<table class="list"><thead><tr><th><input type="checkbox" data-all aria-label="Pick everyone shown"${all ? ' checked' : ''}></th><th>Customer</th><th></th><th>Last pumped</th><th>Due</th><th>Phone</th><th>Reminded</th></tr></thead><tbody>${shown.map(([t, s]) => `<tr data-id="${t.id}"><td><input type="checkbox" data-pick="${t.id}" aria-label="Pick ${esc(t.name)}"${sel.has(t.id) ? ' checked' : ''}></td><td><a class="nm" href="#" data-open="${t.id}" style="color:inherit;text-decoration:none">${esc(t.name || 'No name')}</a><br><span class="soft">${esc([t.address, t.city].filter(Boolean).join(', ') || 'No address')}</span>${t.flags.length ? `<br><span class="small" style="color:#7a5a00">${esc(t.flags.join('. '))}</span>` : ''}</td><td class="g">${gauge(s)}</td><td class="num">${when(t, s.last) || '<span class="soft">No date</span>'}</td><td class="${s.k === 'late' ? 'late' : ''}">${s.due ? (s.days < 0 ? Core.span(s.days) + ' past due' : 'in ' + Core.span(s.days)) : ''}</td><td class="num">${esc(t.phone)}</td><td class="num soft">${t.reminded.length ? Core.nice(t.reminded[t.reminded.length - 1]) : ''}</td></tr>`).join('')}</tbody></table>` : '<p style="padding:26px 0">Nobody here.</p>'}
+    ${R.length > shown.length ? FULL ? `<p class="soft" style="margin-top:18px">Showing the first ${n(shown.length)} of ${n(R.length)}. Pick a town or search to see the rest.</p>` : `<div class="note" style="margin-top:22px"><p><strong>${n(R.length - shown.length)} more in this group.</strong> This free check shows ${SHOW} at a time in full. The full version shows everyone, prints every card and exports to a spreadsheet: ${PRICE}, paid once.${BUY ? ` <a href="${esc(BUY)}">Get it here</a>.` : ''}</p></div>` : ''}`;
+  }
+  function bar() { const k = [...sel].filter(i => book.tanks.some(t => t.id === i)).length; $('#bar').hidden = !(view === 'list' && k); $('#bar').innerHTML = `<span>${many(k, 'customer')} picked</span><button data-a="cards">Print cards</button><button data-a="calls">Print a call list</button><button data-a="texts">Write texts</button><button data-a="emails">Write emails</button><button class="quiet" data-a="mark">Mark as reminded</button><button class="quiet" data-a="none">Clear</button>`; }
+  const picked = () => book.tanks.filter(t => sel.has(t.id));
+  function write() {
+    const em = pend.kind === 'email', P = picked(), ok = P.filter(t => em ? t.email : t.phone);
+    return `<h1>${many(ok.length, em ? 'email' : 'text')}, ready to send</h1><p>${em ? 'Each button opens your own email program with the message filled in.' : 'Copy each one into your phone, or open it in Messages if this computer has it. Only text people who gave you their number for it.'}${P.length > ok.length ? ' ' + many(P.length - ok.length, 'person has', 'people have') + ' no ' + (em ? 'email address' : 'phone number') + ' and ' + (P.length - ok.length === 1 ? 'was' : 'were') + ' left out.' : ''}</p>${!book.set.company || !book.set.phone ? '<div class="note"><p>Your company name or phone number is missing from the messages. <button class="quiet small" data-a="settings">Add them</button></p></div>' : ''}
+    <p><button data-a="home">Back to the list</button></p>${ok.map(t => { const m = Core.fill(book.set[pend.kind], t, book.set, st(t)), done = t.reminded[t.reminded.length - 1] === T; return `<div class="msg${done ? ' done' : ''}"><div><strong>${esc(t.name)}</strong><br><span class="soft">${esc(em ? t.email : t.phone)}</span></div><div style="white-space:pre-line">${esc(m)}</div><div class="row"><button data-copy="${t.id}">Copy</button><a href="${em ? 'mailto:' + encodeURIComponent(t.email) + '?subject=' + encodeURIComponent('Your septic tank is due for pumping') + '&body=' + encodeURIComponent(m) : 'sms:' + t.phone.replace(/ x.*/, '').replace(/\D/g, '') + '?&body=' + encodeURIComponent(m)}" data-sent="${t.id}"><button tabindex="-1">Open</button></a></div></div>`; }).join('')}`;
+  }
+  function settings() {
+    const s = book.set, f = (k, l, w = '', ty = 'text') => `<label class="${w}">${l}<input data-set="${k}" type="${ty}" value="${esc(s[k])}"></label>`;
+    return `<h1>Settings</h1><p>These go on the cards, texts and emails.</p><div class="grid" style="max-width:860px">${f('company', 'Company name')}${f('phone', 'Phone number')}${f('street', 'Return address for the cards')}${f('state', 'State to print when the list has none')}${f('every', 'Years between pumpings', '', 'number')}${f('soon', '"Due soon" means this many days', '', 'number')}
+    <label class="w6">Card<textarea data-set="card" rows="3">${esc(s.card)}</textarea></label><label class="w6">Text message<textarea data-set="text" rows="3">${esc(s.text)}</textarea></label><label class="w6">Email<textarea data-set="email" rows="8">${esc(s.email)}</textarea></label></div><p class="soft">Words in curly brackets are filled in for each customer: {first} {name} {address} {tank} {last} {company} {phone}. The EPA's advice for most homes is every three to five years.</p><div class="row"><button class="main" data-a="home">Done</button><button class="quiet" data-a="wipe">Erase this list from the computer</button></div>`;
+  }
+  function person(id) {
+    const t = book.tanks.find(x => x.id === id), s = st(t), f = (k, l, w = '') => `<label class="${w}">${l}<input data-f="${k}" value="${esc(t[k])}"></label>`;
+    $('#dlg').innerHTML = `<h2>${esc(t.name || 'No name')}</h2><p>${s.due ? (s.days < 0 ? `<span class="late">${Core.span(s.days)} past due</span>` : 'Due in ' + Core.span(s.days)) + '. ' : ''}${t.visits.length ? 'Pumped ' + t.visits.map(v => when(t, v)).join('; ') + '.' : 'No pumping date yet.'}${t.names.length ? ' Earlier name: ' + esc(t.names.join(', ')) + '.' : ''}</p>${t.flags.length ? `<div class="note"><p>${esc(t.flags.join('. '))}. <button class="quiet small" data-a="okflag">It's fine</button></p></div>` : ''}
+    <div class="row"><label style="flex:1">Pumped on<input type="date" id="pd" value="${T}" max="${T}"></label><button class="main" data-a="pumped" style="align-self:end">Add this pumping</button></div>
+    <div class="grid">${f('name', 'Name')}${f('email', 'Email')}${f('address', 'Tank address', 'w6')}${f('city', 'Town', 'w2')}${f('state', 'State', 'w2')}${f('zip', 'Zip', 'w2')}${f('phone', 'Phone', 'w2')}${f('phone2', 'Second phone', 'w2')}${f('tank', 'Tank size (gallons)', 'w2')}<label class="w6">Years between pumpings, if different from ${esc(book.set.every)}<input data-f="every" value="${esc(t.every)}"></label><label class="w6">Notes<textarea data-f="notes" rows="2">${esc(t.notes)}</textarea></label></div>
+    <p><label class="tick"><input type="checkbox" id="gone"${t.gone ? ' checked' : ''}> Don't remind this customer (moved, sold, on sewer now, owes money)</label></p><div class="row"><button class="main" data-a="keep">Save</button><button class="quiet" data-a="close">Close without saving</button></div>`; $('#dlg').dataset.id = id; $('#dlg').showModal();
+  }
+
+  /* ---------- printing ---------- */
+  function print(html, size, extra = '') { $('#page').textContent = `@page{size:letter ${size};margin:0}`; $('#print').innerHTML = html; window.print(); told = `Printed ${size === 'landscape' ? 'cards' : 'a call list'} for ${many(sel.size, 'customer')}. <button class="quiet small" data-a="mark">Mark them as reminded today</button>${extra}`; draw(); }
+  function cards() {
+    const P = picked().filter(t => t.address), s = book.set; let h = ''; if (!P.length) { told = 'None of the picked customers has an address, so there is nothing to print.'; return draw(); }
+    for (let i = 0; i < P.length; i += 4) h += '<div class="sheet">' + P.slice(i, i + 4).map(t => `<div class="card"><div><h3>${esc(s.company || 'Your company name')}</h3><p>${esc(Core.fill(s.card, t, s, st(t)))}</p><p class="ph">${esc(s.phone)}</p></div><div class="stamp">Stamp</div><div class="hand"></div><div class="from">${esc(s.company)}<br>${esc(s.street)}</div><div class="to">${esc(t.name)}<br>${esc(t.address)}<br>${esc([t.city, t.state || s.state].filter(Boolean).join(', '))} ${esc(t.zip)}</div></div>`).join('') + '</div>'; const z = P.filter(t => !t.zip).length; print(h, 'landscape', z ? `<br>${many(z, 'card has', 'cards have')} no zip code, because the list has none. Add it by hand before mailing.` : '');
+  }
+  const calls = () => print(`<div class="calls"><h2>Call list, ${Core.nice(T)}</h2><table><tr><th>Customer</th><th>Phone</th><th>Last pumped</th><th>Notes</th></tr>${picked().map(t => [t, st(t)]).sort((a, b) => (a[0].city + a[0].address < b[0].city + b[0].address ? -1 : 1)).map(([t, s]) => `<tr><td><strong>${esc(t.name)}</strong><br>${esc([t.address, t.city].filter(Boolean).join(', '))}${t.tank ? '<br>' + n(t.tank) + ' gallon' : ''}</td><td>${esc(t.phone)}<br>${esc(t.phone2)}</td><td>${when(t, s.last)}</td><td>${esc(t.notes)}</td></tr>`).join('')}</table></div>`, 'portrait');
+
+  /* ---------- files ---------- */
+  function down(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+  function ready(rows, file) { told = ''; if (!rows.length) { told = 'That file looks empty.'; return go('start'); } const g = Core.guess(rows, T); pend = { g, file, items: Core.items(g), back: book.tanks.length ? 'list' : 'start' }; go('match'); }
+  async function read(f) {
+    try {
+      const b = await f.arrayBuffer(), u = new Uint8Array(b);
+      if (u[0] === 0xD0 && u[1] === 0xCF) throw 'That is an older Excel file (.xls). Open it, choose Save As, pick .xlsx or CSV, and drop the new file here.';
+      if (u[0] === 0x25 && u[1] === 0x50) throw 'That is a PDF. Export the report to Excel or CSV instead.';
+      if (u[0] === 0x50 && u[1] === 0x4B) return ready(await Core.parseXLSX(b), f.name);
+      let t = new TextDecoder(u[0] === 0xFF && u[1] === 0xFE ? 'utf-16le' : 'utf-8').decode(b); if (t.includes('\ufffd')) t = new TextDecoder('windows-1252').decode(b);
+      if (/^\s*\{/.test(t)) { const s = JSON.parse(t); if (s.v !== 1 || !Array.isArray(s.tanks)) throw 'That file is not a copy saved from Who\'s Due.'; if (book.tanks.length && !confirm('Replace the list on this computer with the saved copy?')) return; book = { ...fresh(), ...s, set: { ...fresh().set, ...s.set } }; told = ''; save(); return go('list'); }
+      ready(Core.parseCSV(t), f.name);
+    } catch (e) { told = typeof e === 'string' ? e : 'That file could not be read. Save it as .xlsx or CSV and try again.'; go(book.tanks.length ? 'list' : 'start'); }
+  }
+  function build() {
+    if (book.demo && !pend.demo) book = { ...fresh(), set: book.set.company === 'Alder Flats Septic' ? fresh().set : book.set };
+    const r = Core.merge(book, pend.g, { today: T, items: pend.items.length ? pend.items.filter(i => i.on).map(i => i.text) : null }); book.unmatched.push(...r.unmatched); if (pend.demo) { book.demo = true; Object.assign(book.set, { company: 'Alder Flats Septic', phone: '(360) 555-0100', street: '12 Shop Road, Alder Flats, WA', state: 'WA' }); }
+    const bits = [`Read ${many(r.rows, 'row')}. The list now has ${many(book.tanks.length, 'tank')}`]; const dbl = r.rows - r.added - r.otherWork, bare = book.tanks.filter(t => !t.address).length; if (dbl > 0) bits.push(`${many(dbl, 'row')} joined a tank that was already there`); if (r.otherWork) bits.push(`${many(r.otherWork, 'other job')} left out`); const unread = book.tanks.filter(t => t.flags.some(f => f.startsWith('Date not readable'))).length; if (r.badDates) bits.push(`${many(unread, 'tank has', 'tanks have')} a date that could not be read`); if (r.future) bits.push(`${many(r.future, 'date')} in the future`); told = bits.join('. ') + '.' + (bare > book.tanks.length / 2 ? ' Most of them have no address yet. <button class="quiet small" data-a="add">Add your customer contact list</button> and the addresses and phone numbers will join up.' : r.badDates || r.future || r.noAddress ? ' Look under "Worth a look".' : '');
+    sel.clear(); tab = 'late'; town = q = ''; save(); go('list');
+  }
+  function demo() {
+    let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, P = a => a[Math.floor(R() * a.length)], F = ['Harlan', 'Dot', 'Lyle', 'Birdie', 'Otis', 'Marge', 'Wendell', 'Fern', 'Gil', 'Nadine', 'Roy', 'Opal', 'Curtis', 'June', 'Vern', 'Elsie', 'Dale', 'Rita', 'Arlo', 'Peg'], L = ['Voss', 'Pruitt', 'Emmert', 'Askew', 'Crane', 'Tolliver', 'Haskett', 'Lund', 'Brandt', 'Ferris', 'Oakes', 'Stroud', 'Wickham', 'Yarrow', 'Colby', 'Dunning', 'Marsh', 'Quill', 'Rudd', 'Sorley'], S = ['Mill Creek Road', 'Alder Lane', 'Shop Road', 'Cold Spring Rd', 'State Route 9', 'Tinkham Hill Road', 'Heron Drive', 'Old Dairy Rd', 'Fern Prairie Road'], W = ['Alder Flats', 'Tinkham', 'Rowe Valley', 'Cold Spring', 'Harpers Mill'], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], Y = +T.slice(0, 4), rows = [['Customer', 'Address', 'Town', 'Phone', 'Gallons', 'Last pumped', 'How often', 'Notes']];
+    for (let i = 0; i < 286; i++) { const a = P(F), b = P(L), ad = (100 + Math.floor(R() * 8900)) + ' ' + P(S), w = P(W), ph = '555-01' + String(i % 100).padStart(2, '0'), g = P(['1000', '1,000 gal', '1250', '1500', '']), k = R() < .3 ? 2 : 1; let y = Y - Math.floor(R() * 7.5), m = 1 + Math.floor(R() * 12), d = 1 + Math.floor(R() * 28);
+      for (let j = 0; j < k; j++) { if (y === Y && m > +T.slice(5, 7) - 1) m = Math.max(1, +T.slice(5, 7) - 2); const up = R() < .4, dt = P([m + '/' + d + '/' + y, m + '/' + d + '/' + String(y).slice(2), M[m - 1] + ' ' + y, y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0')]); rows.push([up ? (b + ', ' + a).toUpperCase() : a + ' ' + b, up ? ad.toUpperCase() : ad, up ? w.toUpperCase() : w, P(['360-', '(360) ', '360.']) + ph, g, i % 61 === 9 ? 'before the Hendersons moved' : i % 47 === 5 ? '' : dt, R() < .08 ? P(['2', '5', '1 yr']) : '', R() < .08 ? P(['dog, call first', 'lid under the deck', 'gate code on file', 'needs 150 ft of hose']) : '']); y -= 3; if (y < 2012) break; } }
+    ready(rows, 'The made-up list'); pend.demo = true;
+  }
+
+  /* ---------- clicks ---------- */
+  const mark = () => { picked().forEach(t => { if (t.reminded[t.reminded.length - 1] !== T) t.reminded.push(T); }); told = many(picked().length, 'customer') + ' marked as reminded today.'; sel.clear(); save(); draw(); };
+  const A = {
+    pick: () => $('#file').click(), paste: () => { $('#pastebox').hidden = false; $('#pasted').focus(); }, usepaste: () => ready(Core.parseCSV($('#pasted').value), 'What you pasted'), demo, build, cancel: () => { told = ''; go(pend.back); }, home: () => { told = ''; go(book.tanks.length ? 'list' : 'start'); }, add: () => { told = ''; go('start'); }, settings: () => { told = ''; go('settings'); }, cards, calls, mark,
+    texts: () => { pend = { kind: 'text' }; go('write'); }, emails: () => { pend = { kind: 'email' }; go('write'); }, none: () => { sel.clear(); draw(); }, clearun: () => { book.unmatched = []; save(); draw(); },
+    backup: () => down("Who's Due copy " + T + '.json', JSON.stringify(book), 'application/json'), csv: () => down("Who's Due " + T + '.csv', Core.toCSV(book, book.set, T), 'text/csv'),
+    wipe: () => { if (confirm('Erase the whole list from this computer? Saved copies are not touched.')) { localStorage.removeItem(KEY); book = fresh(); sel.clear(); told = ''; go('start'); } },
+    close: () => $('#dlg').close(), okflag: () => { const t = book.tanks.find(x => x.id === $('#dlg').dataset.id); t.flags = []; save(); $('#dlg').close(); draw(); },
+    pumped: () => { const t = book.tanks.find(x => x.id === $('#dlg').dataset.id), d = $('#pd').value; if (!d || d > T) return; if (!t.visits.includes(d)) { t.visits.push(d); t.visits.sort(); } t.due = null; save(); $('#dlg').close(); told = esc(t.name) + ': pumped ' + Core.nice(d) + ', due again ' + Core.nice(st(t).due) + '.'; draw(); },
+    keep: () => { const t = book.tanks.find(x => x.id === $('#dlg').dataset.id); $('#dlg').querySelectorAll('[data-f]').forEach(e => { const k = e.dataset.f, v = e.value.trim(); t[k] = k === 'tank' ? Core.tank(v) : k === 'every' ? Core.parseEvery(v) : k === 'phone' || k === 'phone2' ? (Core.phones(v)[0] || v) : v; }); t.gone = $('#gone').checked; if (t.address && !Core.isPO(t.address)) t.flags = t.flags.filter(f => f !== 'No tank address'); save(); $('#dlg').close(); draw(); }
+  };
+  document.addEventListener('click', e => {
+    const x = e.target.closest('[data-a],[data-tab],[data-town],[data-open],[data-copy],[data-sent],[data-pick],[data-all],tr[data-id]'); if (!x) return; const d = x.dataset;
+    if (d.a) return A[d.a](); if (d.tab) { tab = d.tab; town = ''; return draw(); } if ('town' in d) { town = town === d.town ? '' : d.town; return draw(); }
+    if (d.pick) { x.checked ? sel.add(d.pick) : sel.delete(d.pick); return bar(); } if ('all' in d) { document.querySelectorAll('[data-pick]').forEach(b => { b.checked = x.checked; x.checked ? sel.add(b.dataset.pick) : sel.delete(b.dataset.pick); }); return bar(); }
+    if (d.copy) { const t = book.tanks.find(y => y.id === d.copy), m = Core.fill(book.set[pend.kind], t, book.set, st(t)); return navigator.clipboard.writeText(m).then(() => { x.textContent = 'Copied'; }, () => { x.textContent = 'Select and copy by hand'; }); }
+    if (d.sent) { const t = book.tanks.find(y => y.id === d.sent); if (t.reminded[t.reminded.length - 1] !== T) t.reminded.push(T); save(); x.closest('.msg').classList.add('done'); return; }
+    if (d.open || d.id) { e.preventDefault(); person(d.open || d.id); }
+  });
+  document.addEventListener('change', e => {
+    const d = e.target.dataset; if (e.target.id === 'file') { const f = e.target.files[0]; e.target.value = ''; if (f) read(f); }
+    if ('col' in d) { const c = +d.col, m = pend.g.map; for (const f in m) if (m[f] === c) delete m[f]; if (e.target.value) m[e.target.value] = c; pend.items = Core.items(pend.g); draw(); }
+    if ('item' in d) pend.items[+d.item].on = e.target.checked;
+    if (d.set) { const v = e.target.value; book.set[d.set] = d.set === 'every' ? Math.min(20, Math.max(.5, +v || 3)) : d.set === 'soon' ? Math.min(365, Math.max(1, +v || 60)) : v.trim(); if (e.target.type === 'number') e.target.value = book.set[d.set]; save(); $('#top').innerHTML = top(); }
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'find') { q = e.target.value; clearTimeout(last); last = setTimeout(() => { draw(); const f = $('#find'); f.focus(); f.setSelectionRange(q.length, q.length); }, 180); } });
+  addEventListener('dragover', e => { e.preventDefault(); const d = $('#drop'); if (d) d.classList.add('over'); }); addEventListener('dragleave', () => { const d = $('#drop'); if (d) d.classList.remove('over'); }); addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) read(f); });
+  draw();
+})();
+</script></body></html>
