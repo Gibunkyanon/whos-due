@@ -50,7 +50,7 @@ const Core = (() => {
     first: ['first name','first','fname','given name'],
     last: ['last name','last','lname','surname','family name'],
     company: ['company','company name','business','business name'],
-    address: ['service address','tank address','site address','job address','property address','location address','ship address','shipping address','shipping street','street address','street','address','address 1','address1','bill address','billing address','billing street','location','property'],
+    address: ['service address','tank address','site address','job address','property address','location address','ship address','shipping address','shipping street','street address','street','street1','street 1','address','address 1','address1','bill address','billing address','billing street','location','property'],
     city: ['service city','city','town','shipping city','billing city','city/town'],
     state: ['state','st','shipping state','billing state','province'],
     zip: ['zip','zip code','zipcode','postal code','shipping zip','billing zip','postal'],
@@ -61,11 +61,11 @@ const Core = (() => {
     date: ['last pumped','last pump date','last pump','date pumped','pump date','pumped','pumped on','last service','last service date','service date','last serviced','last visit','last job','date of last pump','previous pump date','invoice date','date','transaction date','completed','completed date'],
     due: ['next due','due','due date','next service','next pump','next pump date','next reminder date','next reminder','next service date','due again'],
     every: ['frequency','interval','every','how often','pump frequency','reminder frequency','cycle','years','frequency (years)','service interval'],
-    item: ['product/service','product service','product / service','item','service','service type','job type','type of service','work done','work performed','product'],
+    item: ['product/service','product service','product / service','product/service full name','product/service name','item','item full name','service','service type','job type','type of service','work done','work performed','product'],
     memo: ['memo/description','description','memo','line description','details'],
     notes: ['notes','note','comments','comment','remarks','directions']
   };
-  const clean = s => String(s == null ? '' : s).replace(/[\u00a0\u200b\ufeff]/g, ' ').replace(/[ \t]+/g, ' ').trim();
+  const clean = s => String(s == null ? '' : s).replace(/_x000D_/g, '').replace(/[\u00a0\u200b\ufeff]/g, ' ').replace(/[ \t]+/g, ' ').trim();
   const low = s => clean(s).toLowerCase();
 
   /* ---------- files ---------- */
@@ -172,7 +172,7 @@ const Core = (() => {
     return s.split(' ').map((w, i) => { const u = w.toUpperCase().replace(/[.,]/g, ''); if (KEEP.has(u) && (w.length < 5)) return w.toUpperCase(); if (i && SMALL.has(w.toLowerCase())) return w.toLowerCase(); if (/^\d+(st|nd|rd|th)$/i.test(w)) return w.toLowerCase(); return w.toLowerCase().replace(/(^|[-'\/(&])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/'S\b/g, "'s").replace(/^Mc([a-z])/, (m, a) => 'Mc' + a.toUpperCase()); }).join(' ');
   }
   function name(s) {
-    s = clean(s).replace(/\s*\(deleted\)$/i, ''); const m = /^([^,]+),\s*([^,]+)$/.exec(s);
+    s = clean(s).replace(/\s*\(deleted\)$/i, ''); if (/[^:]:[^:\/]/.test(s)) return s.split(':').map(name).filter(Boolean).join(': '); const m = /^([^,]+),\s*([^,]+)$/.exec(s);
     if (m && !/^(llc|inc|jr|sr|ii|iii|co|corp|ltd|the|pllc|dds|md)\b/i.test(m[2]) && !/\d/.test(s) && m[1].split(' ').length <= 2) s = m[2] + ' ' + m[1];
     return title(s);
   }
@@ -183,10 +183,24 @@ const Core = (() => {
   const tank = s => { const m = /(\d[\d,]*)/.exec(clean(s)); const n = m ? +m[1].replace(/,/g, '') : 0; return n >= 100 && n <= 50000 ? n : null; };
   const AB = { street: 'st', road: 'rd', avenue: 'ave', av: 'ave', drive: 'dr', lane: 'ln', court: 'ct', place: 'pl', highway: 'hwy', boulevard: 'blvd', circle: 'cir', terrace: 'ter', parkway: 'pkwy', trail: 'trl', north: 'n', south: 's', east: 'e', west: 'w', northeast: 'ne', northwest: 'nw', southeast: 'se', southwest: 'sw', apartment: 'unit', apt: 'unit', suite: 'unit', ste: 'unit', mount: 'mt', saint: 'st' };
   const addrKey = s => low(s).replace(/[.,#]/g, ' ').replace(/\bstate (route|road|hwy|highway)\b/g, 'sr').split(/\s+/).filter(Boolean).map(w => AB[w] || w).join(' ');
-  const nameKey = s => low(s).replace(/&/g, ' ').replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(w => w && !['and', 'mr', 'mrs', 'ms', 'dr', 'the', 'llc', 'inc'].includes(w)).sort().join(' ');
+  const nameKey = s => low(s).replace(/[&:]/g, ' ').replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(w => w && !['and', 'mr', 'mrs', 'ms', 'dr', 'the', 'llc', 'inc'].includes(w)).sort().join(' ');
   const isPO = s => /^\s*p\.?\s*o\.?\s*box\b/i.test(s);
+  const CITYLINE = /^[a-z .'-]+,?\s+[a-z]{2}\.?,?\s+\d{5}(-\d{4})?(,?\s*(us|usa|united states))?$/i;
+  // An address in several lines may start with the customer's name. Keep from the first street or PO box line on.
+  function dropNames(lines) { const at = lines.findIndex(l => (/\d/.test(l) || isPO(l)) && !CITYLINE.test(l)); return at > 0 ? lines.slice(at) : lines; }
+  const WAY = 'street|st|road|rd|avenue|ave|drive|dr|lane|ln|court|ct|place|pl|highway|hwy|boulevard|blvd|circle|cir|terrace|ter|parkway|pkwy|trail|trl|way|loop|square|sq|point|run';
+  const STREET = new RegExp('^(p\\.?\\s*o\\.?\\s*box\\s+\\S+|\\d+\\S*\\s+(?:(?:n|s|e|w|ne|nw|se|sw)\\.?\\s+)?(?:(?:state|county|us)\\s+)?(?:route|rt|rte|highway|hwy|road|sr|cr|us)\\s+\\d+\\w*(?:\\s+(?:n|s|e|w|ne|nw|se|sw))?|\\d+\\S*\\s+\\S+.*?\\s(?:' + WAY + ')\\.?(?:\\s+(?:n|s|e|w|ne|nw|se|sw)\\b\\.?)?(?:\\s+(?:#|apt|unit|ste|suite|lot|spc|space)\\.?\\s*\\S+)?)\\s+([a-z][a-z .\'-]*)$', 'i');
+  // Desktop's "Bill to" holds the name and the address together: "Harlan Voss 118 Jackson Hwy Toledo, WA 98591".
+  function billTo(text, who) {
+    const lines = clean(text).split(/\s*[\r\n]+\s*/).filter(Boolean); if (!lines.length) return '';
+    if (lines.length > 1) { const l = dropNames(lines); return l.every(x => CITYLINE.test(x) || !/\d/.test(x) && !isPO(x)) ? '' : l.join('\n'); }
+    let s = lines[0]; for (const w of [who, name(who)]) if (w && low(s).startsWith(low(w))) { s = s.slice(w.length).trim(); break; }
+    const at = /(?:^|\s)(p\.?\s*o\.?\s*box\s|\d+[a-z]?(?:-\d+)?\s+[a-z])/i.exec(s); if (!at) return ''; s = s.slice(at.index).trim();
+    const end = /^(.*?),?\s+([a-z]{2})\.?\s+(\d{5}(?:-\d{4})?)(?:,?\s*(?:us|usa|united states))?$/i.exec(s); if (!end || end[1].includes(',')) return s;
+    const cut = STREET.exec(end[1]); return cut ? cut[1] + '\n' + cut[2] + ', ' + end[2] + ' ' + end[3] : s;
+  }
   function splitAddress(s) {
-    s = clean(String(s).replace(/\s*[\r\n]+\s*/g, ', ')); const o = { address: s, city: '', state: '', zip: '' };
+    s = clean(String(s)); if (/[\r\n]/.test(s)) s = dropNames(s.split(/\s*[\r\n]+\s*/).filter(Boolean)).join(', '); const o = { address: s, city: '', state: '', zip: '' };
     let m = /^(.*?),\s*([A-Za-z .'-]+?),?\s+([A-Z]{2})\.?,?\s+(\d{5})(?:-\d{4})?(?:,?\s*(?:US|USA|United States))?$/i.exec(s) || /^(.*?),\s*([A-Za-z .'-]+?),\s*([A-Z]{2})\.?(?:,?\s*(?:US|USA))?$/i.exec(s);
     if (m) { o.address = m[1].trim(); o.city = m[2].trim(); o.state = m[3].toUpperCase(); o.zip = m[4] || ''; }
     return o;
@@ -198,9 +212,25 @@ const Core = (() => {
   function findHeader(rows) {
     let best = -1, score = 0; rows.slice(0, 20).forEach((r, i) => { const n = new Set(r.map(hkey).filter(h => LOOK[h]).map(h => LOOK[h][0])).size; if (n > score) { score = n; best = i; } }); return score >= 2 ? best : (score === 1 && rows[best].filter(Boolean).length <= 2 ? best : -1);
   }
+  const KIND = /^(invoice|sales receipt|cash sale|statement charge|payment|estimate|quote|sales order|credit memo|refund|refund receipt|credit refund|journal|journal entry|general journal|check|bill|bill payment|deposit|expense|charge|time charge|time activity|purchase order)$/i, DONE = /^(invoice|sales receipt|cash sale|statement charge)$/i;
+  const STAMP = /^((accrual|cash)( basis)?\b.*\d{4}.*|(mon|tues|wednes|thurs|fri|satur|sun)day,? [a-z]+ \d{1,2},? \d{4}\b.*)$/i; // the date line under a report
+  const isTotal = (r, lead) => { const at = r.findIndex(Boolean), s = r[at] || ''; if (/^((grand|sub) ?)?totals?:?$/i.test(s) || /^total for /i.test(s)) return true; return /^(sub)?total\b/i.test(s) && (lead < 0 ? at === 0 && !r.slice(1).some(x => /[a-z]{3}/i.test(x)) : at < lead && r.slice(at + 1).some(Boolean)); };
   function guess(rows, today) {
-    const h = findHeader(rows), header = h >= 0 ? rows[h] : [], body = rows.slice(h + 1), w = Math.max(...rows.map(r => r.length)), map = {}, rank = {};
-    for (let c = 0; c < w; c++) { const l = LOOK[hkey(header[c])]; if (!l) continue; const filled = body.some(r => r[c]); if (!filled) continue; if (!(l[0] in map) || l[1] < rank[l[0]]) { map[l[0]] = c; rank[l[0]] = l[1]; } }
+    const h = findHeader(rows), header = h >= 0 ? [...rows[h]] : [], w0 = Math.max(...rows.map(r => r.length)), map = {}, rank = {}; let w = w0;
+    const body = rows.slice(h + 1).filter(r => !(r.filter(Boolean).length === 1 && STAMP.test(r.find(Boolean)))).map(r => [...r]), H = Array.from({ length: w0 }, (_, c) => hkey(header[c]));
+    const kind = H.findIndex((x, c) => /^(transaction |trans\.? )?type$/.test(x) && (() => { const v = body.map(r => r[c]).filter(Boolean); return v.length && v.filter(x => KIND.test(x)).length > v.length / 2; })());
+    for (let c = 0; c < w; c++) {
+      const l = LOOK[H[c]]; if (!l || !body.some(r => r[c])) continue; if (kind >= 0 && /^(account|account name|location|property|due|due date)$/.test(H[c])) continue;
+      const f = l[0], second = f === 'address' ? 'address2' : f === 'date' && kind >= 0 ? 'date2' : '';
+      if (!(f in map)) { map[f] = c; rank[f] = l[1]; } else if (l[1] < rank[f]) { if (second) map[second] = map[f]; map[f] = c; rank[f] = l[1]; } else if (second && !(second in map)) map[second] = c;
+    }
+    if ('address2' in map && !/bill/.test(H[map.address2])) delete map.address2;
+    if ('date2' in map) { const n = c => body.filter(r => r[c]).length; if (/service/.test(H[map.date]) && n(map.date2) > n(map.date)) [map.date, map.date2] = [map.date2, map.date]; else delete map.date2; } // Service date is blank on most lines: use it only where it is filled in
+    if (!('address' in map)) {
+      const many = k => H.map((x, c) => new RegExp('^' + k + '(ping|ing)?( to)?( address)?( line)? ?[1-6]$').test(x) ? c : -1).filter(c => c >= 0), one = k => { const c = H.findIndex(x => new RegExp('^' + k + ' to( address)?$').test(x)); return c >= 0 && c !== map.name && body.some(r => /\d/.test(r[c] || '')) ? [c] : []; };
+      const ship = many('ship').length > 1 ? many('ship') : one('ship'), bill = many('bill').length > 1 ? many('bill') : one('bill'), who = r => 'name' in map ? r[map.name] || '' : '', get = (r, cs) => billTo(cs.map(c => r[c]).filter(Boolean).join('\n'), who(r));
+      if (ship.length + bill.length) { const v = body.map(r => get(r, ship) || get(r, bill)); if (v.some(Boolean)) { header[w] = 'Address, taken from ' + [ship.length && 'Ship to', bill.length && 'Bill to'].filter(Boolean).join(' or '); body.forEach((r, i) => { while (r.length < w) r.push(''); r[w] = v[i]; }); map.address = w++; } }
+    }
     const sample = c => body.map(r => r[c]).filter(Boolean).slice(0, 60), share = (c, f) => { const s = sample(c); return s.length ? s.filter(f).length / s.length : 0; }, used = () => new Set(Object.values(map));
     for (let c = 0; c < w; c++) {
       if (used().has(c)) continue;
@@ -210,58 +240,79 @@ const Core = (() => {
       else if (!('address' in map) && share(c, x => /^\d+\s+\S+/.test(x) && /[a-z]{3}/i.test(x)) > .6) map.address = c;
       else if (!('name' in map) && !('last' in map) && h < 0 && share(c, x => /^[a-z ,.'&-]+$/i.test(x) && x.includes(' ')) > .6) map.name = c;
     }
-    let grouped = -1;
+    let grouped = -1, lead = -1, paths = null;
     if ('date' in map && !('name' in map) && !('last' in map) || body.some(r => /^total for /i.test(r[0] || ''))) {
-      const heads = body.filter(r => r[0] && r.slice(1).every(x => !x) && !/^total/i.test(r[0])).length, tot = body.filter(r => /^total (for )?/i.test(r[0] || '')).length;
-      if (heads && (tot || heads > 2)) { grouped = 0; delete map.name; }
+      const cols = Object.entries(map).filter(([f]) => f !== 'name').map(([, c]) => c); if (kind >= 0) cols.push(kind); lead = Math.max(1, Math.min(...cols));
+      const alone = r => r.findIndex(Boolean) < lead && r.filter(Boolean).length === 1 && !isTotal(r, lead), heads = body.filter(alone).length, tot = body.filter(r => isTotal(r, lead)).length;
+      if (heads && (tot || heads > 2)) { grouped = 0; delete map.name; paths = headings(body, lead, alone); } else lead = -1;
     }
-    return { header, body, map, grouped, width: w, headerRow: h };
+    return { header, body, map, grouped, lead, paths, kind, width: w, headerRow: h };
+  }
+  // Which customer each line belongs to. Sub-customers sit inside a customer: by a later "Total for X with sub-customers" (Online) or by a step to the right (Desktop).
+  function headings(body, lead, alone) {
+    const bare = s => low(s).replace(/^total (for )?/, '').replace(/ with sub-?\w+$/, ''), end = new Map(), deep = new Map();
+    body.forEach((r, i) => { if (!isTotal(r, lead)) return; const s = r.find(Boolean); end.set(bare(s), i); if (/ with sub-?\w+$/i.test(s)) deep.set(bare(s), i); });
+    let open = []; return body.map((r, i) => {
+      if (isTotal(r, lead)) { const b = bare(r.find(Boolean)), k = open.map(o => o.key).lastIndexOf(b), sub = / with sub-?\w+$/i.test(r.find(Boolean)); if (k >= 0 && (sub || !((deep.get(b) || -1) > i))) open = open.slice(0, k); return null; }
+      if (alone(r)) { const col = r.findIndex(Boolean), key = low(r[col]); while (open.length) { const o = open[open.length - 1]; if (o.col > col || o.col === col && !((end.get(o.key) || -1) > i)) open.pop(); else break; } open.push({ col, key, text: r[col] }); return null; }
+      return open.map(o => o.text).join(':');
+    });
   }
   const PUMP = /pump|septic (clean|serv)|clean(ed|ing)?( the)? (septic )?tank|tank clean/i, NOT = /inspect|repair|riser|porta|rental|install|locat|filter only|perc|design|permit|sump|pump (replace|repair|install)|replace(ment)? pump/i;
   function items(g) {
-    const n = {}; for (const r of g.body) { const s = itemOf(r, g.map); if (s) n[s] = (n[s] || 0) + 1; }
-    return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([t, c]) => ({ text: t, count: c, on: PUMP.test(t) && !NOT.test(t) }));
+    const n = {}, by = worded(g); let blank = 0;
+    g.body.forEach((r, i) => { if (!isWork(r, g, i)) return; const s = itemOf(r, g.map, by); if (s) n[s] = (n[s] || 0) + 1; else if (['date', 'date2'].some(f => f in g.map && r[g.map[f]])) blank++; });
+    const out = Object.entries(n).sort((a, b) => b[1] - a[1]).map(([t, c]) => ({ text: t, count: c, on: PUMP.test(t) && !NOT.test(t) })); if (out.length && blank) out.push({ text: '', count: blank, on: true });
+    return out;
   }
-  const itemOf = (r, m) => clean('item' in m ? r[m.item] || (('memo' in m && r[m.memo]) || '') : 'memo' in m ? r[m.memo] : '');
+  const isWork = (r, g, i) => !isTotal(r, g.lead) && !(g.paths && g.paths[i] == null) && done(r, g);
+  // In QuickBooks files, a payment, an estimate or a voided invoice is no pumping.
+  const done = (r, g) => g.kind < 0 || (!r[g.kind] || DONE.test(r[g.kind])) && !('memo' in g.map && /^void\b/i.test(r[g.map.memo] || ''));
+  // Many small firms bill everything as "Services". Then the words are in the description.
+  const worded = g => 'item' in g.map && 'memo' in g.map && !g.body.some(r => PUMP.test(r[g.map.item] || '')) && g.body.some(r => PUMP.test(r[g.map.memo] || '')) ? 'memo' : 'item';
+  const itemOf = (r, m, by) => clean('item' in m && by !== 'memo' ? r[m.item] || (('memo' in m && r[m.memo]) || '') : 'memo' in m ? r[m.memo] || ('item' in m ? r[m.item] : '') : '');
 
   /* ---------- merge ---------- */
   function merge(book, g, opt) {
-    const { map, body, grouped } = g, today = opt.today, on = opt.items ? new Set(opt.items) : null, rep = { rows: 0, added: 0, joined: 0, visits: 0, skipped: 0, badDates: 0, noAddress: 0, future: 0, unmatched: [], otherWork: 0 };
-    const v = (r, f) => f in map ? clean(r[map[f]]) : ''; let group = '';
+    const { map, body, grouped } = g, by = worded(g), dated = 'date' in map || 'date2' in map, today = opt.today, on = opt.items ? new Set(opt.items) : null, rep = { rows: 0, added: 0, joined: 0, visits: 0, skipped: 0, badDates: 0, noAddress: 0, future: 0, unmatched: [], otherWork: 0 };
+    const v = (r, f) => f in map ? clean(r[map[f]]) : '', where = r => v(r, 'address') || v(r, 'address2'), day = r => v(r, 'date2') || v(r, 'date'); let group = '';
     const byAddr = new Map(), byName = new Map(), put = (M, k, t) => { if (!k) return; const a = M.get(k) || []; if (!a.includes(t)) a.push(t); M.set(k, a); };
     const index = t => { put(byAddr, t.address && !isPO(t.address) ? addrKey(t.address) : '', t); put(byName, nameKey(t.name), t); (t.names || []).forEach(n => put(byName, nameKey(n), t)); };
     book.tanks.forEach(index);
-    const inFile = new Map(); if (!('date' in map) || 'address' in map) for (const r of body) { const n = nameKey(getName(r)), a = v(r, 'address'); if (n && a) { const s = inFile.get(n) || new Set(); s.add(addrKey(splitAddress(a).address)); inFile.set(n, s); } }
+    const inFile = new Map(); if (!dated || 'address' in map) for (const r of body) { const n = nameKey(getName(r)), a = where(r); if (n && a) { const s = inFile.get(n) || new Set(); s.add(addrKey(splitAddress(a).address)); inFile.set(n, s); } }
     function getName(r) { if (grouped >= 0) return name(group); const n = v(r, 'name'), fl = clean(v(r, 'first') + ' ' + v(r, 'last')), co = v(r, 'company'); return name(n || fl || co); }
-    for (const r of body) {
-      if (/^(sub)?total\b/i.test(r[0] || '') || /^(grand )?total$/i.test(r.find(Boolean) || '')) continue;
-      if (grouped >= 0 && r[0] && r.slice(1).every(x => !x)) { group = r[0]; continue; }
-      const nm = getName(r), sp = splitAddress(v(r, 'address')); let addr = title(sp.address), city = title(v(r, 'city') || sp.city), state = (v(r, 'state') || sp.state).toUpperCase().slice(0, 14), zip = (/\d{5}/.exec(v(r, 'zip').padStart(v(r, 'zip') && /^\d{4}$/.test(v(r, 'zip')) ? 5 : 0, '0')) || [sp.zip])[0];
+    for (let i = 0; i < body.length; i++) {
+      const r = body[i]; if (isTotal(r, g.lead)) continue;
+      if (grouped >= 0) { if (g.paths[i] == null) continue; group = g.paths[i]; }
+      if (!done(r, g)) { rep.rows++; rep.otherWork++; continue; }
+      const nm = getName(r), sp = splitAddress(where(r)); let addr = title(sp.address), city = title(sp.zip && sp.city || v(r, 'city') || sp.city), state = (sp.zip && sp.state || v(r, 'state') || sp.state).toUpperCase().slice(0, 14), zip = (/\d{5}/.exec(v(r, 'zip').padStart(v(r, 'zip') && /^\d{4}$/.test(v(r, 'zip')) ? 5 : 0, '0')) || [sp.zip])[0];
       if (!nm && !addr) { rep.skipped++; continue; }
       rep.rows++;
-      const ph = [...phones(v(r, 'phone')), ...phones(v(r, 'phone2'))], em = email(v(r, 'email')), it = itemOf(r, map), counts = !on || !it || on.has(it);
-      if (on && it && !on.has(it)) rep.otherWork++;
+      const ph = [...phones(v(r, 'phone')), ...phones(v(r, 'phone2'))], em = email(v(r, 'email')), it = itemOf(r, map, by), counts = !on || on.has(it);
+      if (on && !counts) rep.otherWork++;
       let t = null, flags = [];
       if (addr && !isPO(addr)) {
         t = (byAddr.get(addrKey(addr)) || []).find(x => (x.zip && zip) ? x.zip === zip : (x.city && city) ? low(x.city) === low(city) : true) || null;
         if (!t && nm) { const s = byName.get(nameKey(nm)) || []; const bare = s.filter(x => !x.address || isPO(x.address)); if (s.length === 1 && bare.length === 1 && (inFile.get(nameKey(nm)) || new Set()).size <= 1) t = bare[0]; }
       } else {
         const s = byName.get(nameKey(nm)) || [];
-        if (s.length === 1) t = s[0]; else if (s.length > 1) { if ('date' in map && counts) rep.unmatched.push({ name: nm, date: v(r, 'date'), why: 'has ' + s.length + ' addresses' }); continue; }
+        if (s.length === 1) t = s[0]; else if (s.length > 1) { if (dated && counts) rep.unmatched.push({ name: nm, date: day(r), why: 'has ' + s.length + ' addresses' }); continue; }
       }
-      const pd = 'date' in map && counts ? parseDate(v(r, 'date'), today) : null, du = parseDate(v(r, 'due'), today);
+      const pd = dated && counts ? parseDate(day(r), today) : null, du = parseDate(v(r, 'due'), today);
       if (!t) {
-        if (on && it && !counts && !addr) continue;
+        if (on && !counts && !addr) continue;
         t = { id: 't' + (book.next = (book.next || 1) + 1), name: nm, names: [], address: '', city: '', state: '', zip: '', phone: '', phone2: '', email: '', tank: null, every: null, visits: [], approx: {}, due: null, notes: '', reminded: [], flags: [], gone: false };
         book.tanks.push(t); rep.added++;
       } else rep.joined++;
-      if (nm && t.name && nameKey(nm) !== nameKey(t.name)) { const a = nameKey(nm).split(' '), b = nameKey(t.name).split(' '); const newer = pd && pd.d && t.visits.every(x => x <= pd.d); if (!t.names.some(x => nameKey(x) === nameKey(nm))) { if (!a.some(w => w.length > 2 && b.includes(w))) flags.push('Two names at this address'); if (newer) { t.names.push(t.name); t.name = nm; if (ph.length) t.phone = ''; if (em) t.email = ''; } else t.names.push(nm); } }
+      const job = nm && t.name && (nm.startsWith(t.name + ': ') || t.name.startsWith(nm + ': ')); // "Harlan Voss: 2022 pumping" is a job for Harlan Voss
+      if (job) { const long = nm.length > t.name.length ? nm : t.name; t.name = nm.length > t.name.length ? t.name : nm; if (!t.names.includes(long)) { t.names.push(long); const sub = long.slice(t.name.length + 2); if (!/\b(19|20)\d\d\b|pump|septic|service|repair|\bjob\b/i.test(sub)) flags.push('Same address as ' + sub + '. Check it is one tank'); } }
+      else if (nm && t.name && nameKey(nm) !== nameKey(t.name)) { const a = nameKey(nm).split(' '), b = nameKey(t.name).split(' '); const newer = pd && pd.d && t.visits.every(x => x <= pd.d); if (!t.names.some(x => nameKey(x) === nameKey(nm))) { if (!a.some(w => w.length > 2 && b.includes(w))) flags.push('Two names at this address'); if (newer) { t.names.push(t.name); t.name = nm; if (ph.length) t.phone = ''; if (em) t.email = ''; } else t.names.push(nm); } }
       if (!t.name) t.name = nm;
       if (addr && (!t.address || isPO(t.address))) t.address = addr; if (city && !t.city) t.city = city; if (state && !t.state) t.state = state; if (zip && !t.zip) t.zip = zip;
       for (const p of ph) if (p !== t.phone && p !== t.phone2) { if (!t.phone) t.phone = p; else if (!t.phone2) t.phone2 = p; }
       if (em && !t.email) t.email = em; const tk = tank(v(r, 'tank')); if (tk) t.tank = tk; const ev = parseEvery(v(r, 'every')); if (ev) t.every = ev;
       const nt = v(r, 'notes'); if (nt && !t.notes.includes(nt)) t.notes = t.notes ? t.notes + '\n' + nt : nt;
-      if (pd && pd.d) { if (pd.d > today) { rep.future++; flags.push('Pumping date is in the future: ' + v(r, 'date')); } else if (!t.visits.includes(pd.d)) { t.visits.push(pd.d); t.visits.sort(); if (pd.approx) t.approx[pd.d] = 1; rep.visits++; } }
+      if (pd && pd.d) { if (pd.d > today) { rep.future++; flags.push('Pumping date is in the future: ' + day(r)); } else if (!t.visits.includes(pd.d)) { t.visits.push(pd.d); t.visits.sort(); if (pd.approx) t.approx[pd.d] = 1; rep.visits++; } }
       else if (pd && pd.bad) { rep.badDates++; flags.push('Date not readable: ' + pd.bad); }
       if (du && du.d) t.due = du.d;
       flags.forEach(f => { if (!t.flags.includes(f)) t.flags.push(f); }); index(t);
@@ -290,7 +341,7 @@ const Core = (() => {
     const H = ['Name', 'Tank address', 'City', 'State', 'Zip', 'Phone', 'Phone 2', 'Email', 'Tank size', 'Last pumped', 'Every (years)', 'Next due', 'Status', 'Times pumped', 'Last reminded', 'Check', 'Notes'], S = { late: 'Past due', soon: 'Due soon', later: 'Later', none: 'No date', gone: 'Not a customer now' };
     return '\ufeff' + [H, ...book.tanks.map(t => { const s = status(t, set, today); return [t.name, t.address, t.city, t.state, t.zip, t.phone, t.phone2, t.email, t.tank, s.last, s.every, s.due, S[s.k], t.visits.length, t.reminded[t.reminded.length - 1], t.flags.join('; '), t.notes]; })].map(r => r.map(q).join(',')).join('\r\n');
   }
-  return { FIELDS, parseCSV, parseXLSX, parseDate, parseEvery, addYears, days, guess, items, merge, status, span, nice, monthYear, fill, toCSV, title, name, phones, email, tank, addrKey, nameKey, splitAddress, isPO, clean };
+  return { FIELDS, parseCSV, parseXLSX, parseDate, parseEvery, addYears, days, guess, items, merge, status, span, nice, monthYear, fill, toCSV, title, name, phones, email, tank, addrKey, nameKey, splitAddress, billTo, isPO, clean };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script><script>(() => {
@@ -330,15 +381,15 @@ if (typeof module !== 'undefined') module.exports = Core;
     <details><summary>Paper records</summary><p class="small" style="margin-top:8px">Type three columns into any spreadsheet: name, address, date pumped. Start with the oldest cards, because those people are the most overdue.</p></details>
     <details><summary>Where the list is kept</summary><p class="small" style="margin-top:8px">In this browser, on this computer. The page is blocked from connecting to anything. Press "Save a copy" now and then, and keep the file somewhere safe.</p></details></section></div>`;
   }
-  const LABEL = { '': 'Skip this column', name: 'Customer name', first: 'First name', last: 'Last name', company: 'Company', address: 'Tank address', city: 'Town', state: 'State', zip: 'Zip', phone: 'Phone', phone2: 'Second phone', email: 'Email', tank: 'Tank size', date: 'Date pumped', due: 'Next due date', every: 'How often (years)', item: 'Kind of work', memo: 'Work description', notes: 'Notes' };
+  const LABEL = { '': 'Skip this column', name: 'Customer name', first: 'First name', last: 'Last name', company: 'Company', address: 'Tank address', address2: 'Address, if the other is blank', city: 'Town', state: 'State', zip: 'Zip', phone: 'Phone', phone2: 'Second phone', email: 'Email', tank: 'Tank size', date: 'Date pumped', date2: 'Date pumped, where filled in', due: 'Next due date', every: 'How often (years)', item: 'Kind of work', memo: 'Work description', notes: 'Notes' };
   function match() {
     const g = pend.g, inv = {}; for (const f in g.map) inv[g.map[f]] = f; const its = pend.items; let rows = '';
-    for (let c = 0; c < g.width; c++) { const eg = [...new Set(g.body.map(r => r[c]).filter(Boolean))].slice(0, 3); if (!eg.length || (g.grouped === c)) continue; rows += `<tr><td><strong>${esc(g.header[c] || 'Column ' + (c + 1))}</strong></td><td class="eg">${eg.map(esc).join('<br>')}</td><td><select data-col="${c}" aria-label="What ${esc(g.header[c] || 'column ' + (c + 1))} is">${Object.entries(LABEL).map(([k, l]) => `<option value="${k}"${(inv[c] || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td></tr>`; }
-    const ok = ['name', 'last', 'address', 'company'].some(f => f in g.map) || g.grouped >= 0, dated = 'date' in g.map || 'due' in g.map;
+    for (let c = 0; c < g.width; c++) { const eg = [...new Set(g.body.map(r => r[c]).filter(Boolean))].slice(0, 3); if (!eg.length || (g.grouped >= 0 && c < g.lead) || c === g.kind) continue; rows += `<tr><td><strong>${esc(g.header[c] || 'Column ' + (c + 1))}</strong></td><td class="eg">${eg.map(esc).join('<br>')}</td><td><select data-col="${c}" aria-label="What ${esc(g.header[c] || 'column ' + (c + 1))} is">${Object.entries(LABEL).map(([k, l]) => `<option value="${k}"${(inv[c] || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td></tr>`; }
+    const ok = ['name', 'last', 'address', 'company'].some(f => f in g.map) || g.grouped >= 0, dated = 'date' in g.map || 'date2' in g.map || 'due' in g.map;
     return `<h1>Does this look right?</h1><p>${esc(pend.file)} has ${many(g.body.length, 'row')}. Change anything that is matched wrong, then build the list.</p>${told ? `<div class="note" role="alert"><p>${esc(told)}</p></div>` : ''}
-    ${g.grouped >= 0 ? '<p class="soft">Customer names are the headings between the jobs, the way QuickBooks prints them.</p>' : ''}${!ok ? '<div class="note"><p>Pick the column with the customer name or the tank address.</p></div>' : !dated ? '<div class="note"><p>There is no pumping date in this file. The customers will be added, and dates can come from a second file.</p></div>' : ''}
+    ${g.grouped >= 0 ? '<p class="soft">Customer names are the headings between the jobs, the way QuickBooks prints them.</p>' : ''}${g.kind >= 0 ? '<p class="soft">Only invoices and sales receipts count as work done. Payments, estimates and credits are left out.</p>' : ''}${!ok ? '<div class="note"><p>Pick the column with the customer name or the tank address.</p></div>' : !dated ? '<div class="note"><p>There is no pumping date in this file. The customers will be added, and dates can come from a second file.</p></div>' : ''}
     <table class="map"><thead><tr><th>In your file</th><th>Looks like</th><th style="width:240px">Use it as</th></tr></thead><tbody>${rows}</tbody></table>
-    ${its.length ? `<h2 style="margin-top:34px">Which of these mean you pumped the tank?</h2><p class="soft">Only the ticked jobs count as a pumping. The rest are left out, so a riser repair does not reset the clock.</p><div class="ticks">${its.slice(0, 60).map((i, k) => `<label><input type="checkbox" data-item="${k}"${i.on ? ' checked' : ''}><span>${esc(i.text)} <span class="soft">${n(i.count)}</span></span></label>`).join('')}</div>` : '<p></p>'}
+    ${its.length ? `<h2 style="margin-top:34px">Which of these mean you pumped the tank?</h2><p class="soft">Only the ticked jobs count as a pumping. The rest are left out, so a riser repair does not reset the clock.</p><div class="ticks">${its.slice(0, 60).map((i, k) => `<label><input type="checkbox" data-item="${k}"${i.on ? ' checked' : ''}><span>${i.text ? esc(i.text) : '<em>No description written</em>'} <span class="soft">${n(i.count)}</span></span></label>`).join('')}</div>` : '<p></p>'}
     <div class="row" style="margin-top:22px"><button class="main" data-a="build"${ok ? '' : ' disabled'}>Build the list</button><button class="quiet" data-a="cancel">Cancel</button></div>`;
   }
   const TABS = [['late', 'Past due'], ['soon', 'Due soon'], ['later', 'Later'], ['none', 'No date'], ['check', 'Worth a look'], ['all', 'Everyone']];
