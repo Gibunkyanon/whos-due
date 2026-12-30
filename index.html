@@ -334,7 +334,7 @@ const Core = (() => {
   function fill(text, t, set, st) {
     const first = /&| and |llc|inc\b|hoa|church|school|farm/i.test(t.name) ? t.name : t.name.split(' ')[0];
     const x = { first: first || 'there', name: t.name, address: t.address, last: st.last ? monthYear(st.last) : 'a while ago', tank: t.tank ? t.tank.toLocaleString('en-US') + ' gallon' : 'septic', company: set.company || 'your septic company', phone: set.phone || '' };
-    return text.replace(/\{(\w+)\}/g, (m, k) => k in x ? x[k] : m).replace(/ +([.,])/g, '$1');
+    return (st.last ? text : text.replace(/\bin \{last\}/g, '{last}')).replace(/\{(\w+)\}/g, (m, k) => k in x ? x[k] : m).replace(/ +([.,])/g, '$1');
   }
   function toCSV(book, set, today) {
     const q = s => { s = String(s == null ? '' : s); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
